@@ -89,7 +89,7 @@ export default function CoursesPage() {
     <>
       <header className="page-heading"><div><h1>Khóa học</h1><p>Chọn lộ trình, hoàn thành quiz và nộp project nếu khóa học yêu cầu.</p></div></header>
       <section className="panel" aria-label="Danh sách khóa học">
-        <label className="field" style={{ maxWidth: 520 }}><span>Tìm khóa học</span><div style={{ position: 'relative' }}><MagnifyingGlass size={18} style={{ position: 'absolute', left: 13, top: 14, color: 'var(--muted)' }} /><input className="search-input" style={{ paddingLeft: 42 }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nhập tên hoặc nội dung" /></div></label>
+        <label className="field" style={{ maxWidth: 520 }}><span>Tìm khóa học</span><div className="search-wrap"><MagnifyingGlass size={18} aria-hidden="true" /><input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Nhập tên hoặc nội dung" /></div></label>
         <div className="tabs tabs-slide" role="tablist" aria-label="Lọc khóa học theo trạng thái" style={{ marginTop: 16 }}>
           <span className="tabs-pill" aria-hidden="true" style={{ transform: `translateX(${pill.left}px)`, width: pill.width, opacity: pill.ready ? 1 : 0 }} />
           <button ref={(el) => { tabRefs.current[0] = el; }} role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'active' : ''} onClick={() => selectTab('all')}>Tất cả</button>

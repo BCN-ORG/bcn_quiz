@@ -1,0 +1,672 @@
+/* ==========================================================================
+   BCN ARENA — UNIFIED UI COMPONENT DESIGN SYSTEM
+   --------------------------------------------------------------------------
+   Single source of truth for visual consistency across all 20 routes:
+   Inputs, Selects, Textareas, Cards, KPI Stats, Buttons, Tabs, Badges,
+   Modals, Tables, and Empty/Error/Loading states (Light & Dark Mode).
+   ========================================================================== */
+
+:root {
+  /* Legacy token aliases (fixes undefined --foreground / --border across legacy styles) */
+  --foreground: var(--text);
+  --border: var(--line);
+
+  /* Shape Scale (strict lock) */
+  --radius-xs: 8px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 9999px;
+
+  /* Control Height Scale */
+  --control-h-sm: 38px;
+  --control-h-md: 42px;
+  --control-h-lg: 48px;
+
+  /* Semantic Surfaces & Borders */
+  --input-bg: #ffffff;
+  --input-bg-hover: #fbfdfd;
+  --input-border: #cbd8d5;
+  --input-border-hover: #9ab3ad;
+  --input-placeholder: #738682;
+  --line-hover: color-mix(in srgb, var(--accent) 42%, var(--line));
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+  --danger-ring: 0 0 0 3px color-mix(in srgb, var(--danger) 18%, transparent);
+
+  /* Tinted Elevation Shadows (no pure-black light shadows) */
+  --shadow-xs: 0 1px 2px rgba(15, 42, 37, 0.04), 0 1px 3px rgba(15, 42, 37, 0.03);
+  --shadow-sm: 0 6px 18px rgba(15, 42, 37, 0.07), 0 2px 6px rgba(15, 42, 37, 0.04);
+  --shadow-md: 0 12px 30px rgba(15, 42, 37, 0.11), 0 4px 10px rgba(15, 42, 37, 0.05);
+  --shadow-lg: 0 24px 56px rgba(12, 32, 28, 0.18), 0 6px 16px rgba(12, 32, 28, 0.08);
+
+  /* Custom Select Chevron (Light) */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256' fill='%235f706d'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='dark'] {
+  --input-bg: #111c30;
+  --input-bg-hover: #15233c;
+  --input-border: #253654;
+  --input-border-hover: #364d75;
+  --input-placeholder: #7c90ad;
+  --line-hover: color-mix(in srgb, var(--accent) 52%, var(--line));
+  --focus-ring: 0 0 0 3px rgba(16, 185, 129, 0.24);
+  --danger-ring: 0 0 0 3px rgba(244, 63, 94, 0.24);
+
+  --shadow-xs: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 26px rgba(0, 0, 0, 0.42);
+  --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 40px rgba(0, 0, 0, 0.55);
+  --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 28px 68px rgba(0, 0, 0, 0.72);
+
+  /* Custom Select Chevron (Dark) */
+  --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 256 256' fill='%2394a3b8'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+}
+
+/* ==========================================================================
+   1. UNIFIED FORM CONTROLS (Inputs, Selects, Textareas, Search, Filters)
+   ========================================================================== */
+
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.field > span {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--text);
+  letter-spacing: -0.005em;
+  transition: color 0.16s ease;
+}
+
+.field > small {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+/* Base text inputs, selects & textareas across all modules */
+.field input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='range']),
+.field select,
+.field textarea,
+.search-input,
+.arena-input,
+.bounty-input,
+.bounty-textarea,
+.wallet-input,
+.wallet-textarea,
+.wallet-select,
+.wallet-filter-input,
+.wallet-filter-date-input,
+.filter-select-label select,
+.filter-select-label input[type='date'],
+.admin-coins-search-box .search-input,
+.ui-input,
+.ui-select,
+.ui-textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: var(--control-h-md);
+  padding: 9px 13px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  background: var(--input-bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.45;
+  box-shadow: inset 0 1px 2px rgba(15, 42, 37, 0.03);
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    box-shadow 0.16s ease,
+    color 0.16s ease;
+}
+
+/* Compact controls for filter bars & dense toolbars */
+.wallet-filter-input,
+.wallet-select,
+.wallet-filter-date-input,
+.filter-select-label select,
+.filter-select-label input[type='date'],
+.admin-coins-search-box .search-input {
+  min-height: var(--control-h-sm);
+  height: var(--control-h-sm);
+  padding-top: 6px;
+  padding-bottom: 6px;
+  font-size: 13.5px;
+}
+
+/* Preserve icon padding on search / prefixed inputs */
+.search-wrap input,
+.leaderboard-search input,
+.admin-search input {
+  padding-left: 40px;
+}
+
+.admin-coins-search-box .search-input {
+  padding-left: 36px;
+  padding-right: 32px;
+}
+
+.wallet-filter-input {
+  padding-left: 36px;
+  padding-right: 34px;
+}
+
+.wallet-search-input {
+  padding-left: 40px;
+  padding-right: 40px;
+}
+
+.wallet-amount-input {
+  padding-left: 42px;
+  padding-right: 80px;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Textarea sizing */
+.field textarea,
+.bounty-textarea,
+.wallet-textarea,
+.ui-textarea {
+  min-height: 96px;
+  padding: 10px 13px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+/* Custom crisp chevron for ALL <select> elements */
+.field select,
+.wallet-select,
+.filter-select-label select,
+.ui-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 15px 15px;
+  cursor: pointer;
+}
+
+/* Placeholders (WCAG AA contrast) */
+.field input::placeholder,
+.field textarea::placeholder,
+.search-input::placeholder,
+.arena-input::placeholder,
+.bounty-input::placeholder,
+.bounty-textarea::placeholder,
+.wallet-input::placeholder,
+.wallet-textarea::placeholder,
+.wallet-filter-input::placeholder,
+.ui-input::placeholder,
+.ui-textarea::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+
+/* Hover state */
+.field input:not([type='checkbox']):not([type='radio']):not([type='file']):not(:disabled):hover,
+.field select:not(:disabled):hover,
+.field textarea:not(:disabled):hover,
+.search-input:not(:disabled):hover,
+.arena-input:not(:disabled):hover,
+.bounty-input:not(:disabled):hover,
+.bounty-textarea:not(:disabled):hover,
+.wallet-input:not(:disabled):hover,
+.wallet-textarea:not(:disabled):hover,
+.wallet-select:not(:disabled):hover,
+.wallet-filter-input:not(:disabled):hover,
+.wallet-filter-date-input:not(:disabled):hover,
+.filter-select-label select:not(:disabled):hover,
+.filter-select-label input[type='date']:not(:disabled):hover,
+.ui-input:not(:disabled):hover,
+.ui-select:not(:disabled):hover,
+.ui-textarea:not(:disabled):hover {
+  border-color: var(--input-border-hover);
+  background-color: var(--input-bg-hover);
+}
+
+/* Focus state */
+.field input:not([type='checkbox']):not([type='radio']):not([type='file']):focus,
+.field select:focus,
+.field textarea:focus,
+.search-input:focus,
+.arena-input:focus,
+.bounty-input:focus,
+.bounty-textarea:focus,
+.wallet-input:focus,
+.wallet-textarea:focus,
+.wallet-select:focus,
+.wallet-filter-input:focus,
+.wallet-filter-date-input:focus,
+.filter-select-label select:focus,
+.filter-select-label input[type='date']:focus,
+.ui-input:focus,
+.ui-select:focus,
+.ui-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  background-color: var(--surface);
+  box-shadow: var(--focus-ring);
+}
+
+/* Disabled & Read-only states */
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled,
+.arena-input:disabled,
+.bounty-input:disabled,
+.bounty-textarea:disabled,
+.wallet-input:disabled,
+.ui-input:disabled,
+.ui-select:disabled,
+.ui-textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background-color: var(--surface-2);
+}
+
+/* Post-interaction validation feedback (:user-invalid + :has()) */
+.field input:user-invalid,
+.field select:user-invalid,
+.field textarea:user-invalid,
+.arena-input:user-invalid,
+.bounty-input:user-invalid,
+.bounty-textarea:user-invalid,
+.ui-input:user-invalid {
+  border-color: var(--danger);
+}
+
+.field input:user-invalid:focus,
+.field select:user-invalid:focus,
+.field textarea:user-invalid:focus {
+  box-shadow: var(--danger-ring);
+}
+
+.field:has(:user-invalid) > span {
+  color: var(--danger);
+}
+
+/* ==========================================================================
+   2. UNIFIED CARDS, PANELS & KPI STAT CARDS
+   ========================================================================== */
+
+.panel,
+.arena-card,
+.course-card,
+.bounty-card,
+.topic-card,
+.leaderboard-card,
+.ui-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.2s ease;
+}
+
+.panel {
+  padding: 22px 24px;
+}
+
+.panel h2,
+.panel h3 {
+  letter-spacing: -0.02em;
+}
+
+/* Interactive cards (clickable / hover-elevated) */
+.course-card:hover,
+.bounty-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-hover);
+  box-shadow: var(--shadow-sm);
+}
+
+.arena-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
+}
+
+/* Unified KPI Stat Cards across Dashboard, Admin Tower, Admin Coins, Arena */
+.figma-stat,
+.metric,
+.admin-tower-kpi-card,
+.admin-coins-kpi-card,
+.arena-kpi-card,
+.topic-stats > div {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+  transition:
+    transform 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.figma-stat:hover,
+.metric:hover,
+.admin-tower-kpi-card:hover,
+.admin-coins-kpi-card:hover,
+.arena-kpi-card:hover,
+.topic-stats > div:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-hover);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   3. UNIFIED BUTTONS & ICON BUTTONS
+   ========================================================================== */
+
+.button {
+  min-height: var(--control-h-md);
+  padding: 9px 16px;
+  border-radius: var(--radius-md);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  box-shadow: 0 1px 2px rgba(6, 100, 79, 0.18);
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.14s ease;
+}
+
+.button:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+.button:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.button.secondary {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--input-border);
+  box-shadow: var(--shadow-xs);
+}
+
+.button.secondary:not(:disabled):hover {
+  background: var(--surface-2);
+  border-color: var(--line-hover);
+  box-shadow: var(--shadow-xs);
+}
+
+.button.danger {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--danger) 42%, var(--line));
+  color: var(--danger);
+  box-shadow: none;
+}
+
+.button.danger:not(:disabled):hover {
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+  border-color: var(--danger);
+  box-shadow: none;
+}
+
+.button.btn-sm,
+.button.btn-compact {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: var(--radius-sm);
+}
+
+.icon-button {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.14s ease;
+}
+
+.icon-button:hover {
+  background: var(--surface-2);
+  border-color: var(--line-hover);
+}
+
+/* ==========================================================================
+   4. UNIFIED TABS, BADGES & LIST ROWS
+   ========================================================================== */
+
+.tabs {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  padding: 4px;
+  gap: 4px;
+}
+
+.tabs button {
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 650;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.tabs button:hover:not(.active) {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+}
+
+.tabs button.active {
+  font-weight: 700;
+  box-shadow: var(--shadow-xs);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.list-row {
+  border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface-2) 72%, var(--surface));
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.list-row:hover {
+  border-color: var(--line-hover);
+}
+
+.topic-row {
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.topic-row:hover {
+  border-color: var(--line-hover);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ==========================================================================
+   5. UNIFIED MODALS / DIALOGS & TABLES
+   ========================================================================== */
+
+@keyframes ui-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dialog,
+.bounty-modal-card,
+.admin-coins-modal {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: ui-dialog-in 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.admin-table-scroll {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.leaderboard-table tbody tr,
+.admin-leaderboard-table tbody tr,
+.arena-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+
+/* ==========================================================================
+   6. UNIFIED EMPTY, ERROR & LOADING STATES
+   ========================================================================== */
+
+.state-panel,
+.empty-state {
+  min-height: 176px;
+  padding: 28px 24px;
+  border: 1px dashed var(--input-border);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  color: var(--muted);
+  text-align: center;
+  gap: 12px;
+}
+
+.state-panel.error {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
+  background: color-mix(in srgb, var(--danger) 6%, var(--surface));
+  color: var(--danger);
+  text-align: left;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.state-panel.error .state-panel-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.state-panel.error svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.state-panel.error strong {
+  display: block;
+  font-size: 15px;
+  color: var(--danger);
+}
+
+.state-panel.error p {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  box-shadow: var(--shadow-xs);
+}
+
+.empty-state strong {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 750;
+}
+
+.empty-state p {
+  max-width: 42ch;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--surface-2) 25%,
+    color-mix(in srgb, var(--surface-3) 75%, var(--surface-2)) 50%,
+    var(--surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: ui-skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes ui-skeleton-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.pagination-meta {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  padding: 0 6px;
+}
+
+@media (max-width: 680px) {
+  .panel {
+    padding: 18px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog,
+  .bounty-modal-card,
+  .admin-coins-modal {
+    animation: none;
+  }
+  .skeleton {
+    animation: none;
+  }
+}

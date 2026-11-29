@@ -1,7 +1,7 @@
 'use client';
 
-import { DotsThree, Warning } from '@phosphor-icons/react';
-import { useEffect, useRef, useState } from 'react';
+import { DotsThree, Tray, Warning } from '@phosphor-icons/react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 export function Loading({ label = 'Đang tải dữ liệu' }: { label?: string }) {
   return (
@@ -18,19 +18,28 @@ export function Loading({ label = 'Đang tải dữ liệu' }: { label?: string 
 export function ErrorState({ title = 'Không tải được dữ liệu', message, retry }: { title?: string; message: string; retry?: () => void }) {
   return (
     <div className="state-panel error" role="alert">
-      <Warning aria-hidden="true" />
-      <div>
-        <strong>{title}</strong>
-        <p>{message}</p>
+      <div className="state-panel-body">
+        <Warning weight="duotone" aria-hidden="true" />
+        <div>
+          <strong>{title}</strong>
+          <p>{message}</p>
+        </div>
       </div>
-      {retry ? <button onClick={retry}>Thử lại</button> : null}
+      {retry ? (
+        <button type="button" className="button secondary btn-sm" onClick={retry}>
+          Thử lại
+        </button>
+      ) : null}
     </div>
   );
 }
 
-export function Empty({ title, description }: { title: string; description: string }) {
+export function Empty({ title, description, icon }: { title: string; description: string; icon?: ReactNode }) {
   return (
     <div className="empty-state">
+      <div className="empty-state-icon" aria-hidden="true">
+        {icon ?? <Tray size={22} weight="duotone" />}
+      </div>
       <strong>{title}</strong>
       <p>{description}</p>
     </div>
@@ -53,9 +62,9 @@ export function PaginationNav({
   if (totalPages <= 1) return null;
   return (
     <nav className="list-actions" style={{ justifyContent: 'center', marginTop: 20 }} aria-label="Phân trang">
-      <button type="button" className="button secondary" disabled={disabled || page <= 1} onClick={() => onChange(page - 1)}>Trang trước</button>
-      <span>Trang {page}/{totalPages} · {total} mục</span>
-      <button type="button" className="button secondary" disabled={disabled || page >= totalPages} onClick={() => onChange(page + 1)}>Trang sau</button>
+      <button type="button" className="button secondary btn-sm" disabled={disabled || page <= 1} onClick={() => onChange(page - 1)}>Trang trước</button>
+      <span className="pagination-meta">Trang {page}/{totalPages} · {total} mục</span>
+      <button type="button" className="button secondary btn-sm" disabled={disabled || page >= totalPages} onClick={() => onChange(page + 1)}>Trang sau</button>
     </nav>
   );
 }
@@ -291,5 +300,37 @@ export function RowMenu({
         </>
       ) : null}
     </div>
+  );
+}
+
+export function UiCard({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={`ui-card panel ${className}`.trim()}>{children}</div>;
+}
+
+export function UiField({
+  label,
+  hint,
+  error,
+  children,
+  className = '',
+}: {
+  label: string;
+  hint?: string;
+  error?: string | null;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <label className={`field ${className}`.trim()}>
+      <span>{label}</span>
+      {children}
+      {error ? <small className="form-error" role="alert">{error}</small> : hint ? <small>{hint}</small> : null}
+    </label>
   );
 }
