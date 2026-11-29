@@ -66,12 +66,12 @@ describe('QuestService', () => {
       new Date('2026-11-27T04:00:00Z'),
     );
     expect(res.claimed).toBe(true);
-    expect(res.rewardCoins).toBe(15);
+    expect(res.rewardCoins).toBe(8);
     expect(xpService.award).toHaveBeenCalledTimes(1);
     expect(mockWallet.creditReward).toHaveBeenCalledWith(
       expect.objectContaining({
         userId: 'u1',
-        amount: 15,
+        amount: 8,
         idempotencyKey: 'quest:2026-11-27:u1:daily_milestone_chest',
       }),
     );

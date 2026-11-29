@@ -15,7 +15,11 @@ import type { Request as ExpressRequest } from 'express';
 import { Permissions } from '../auth/decorators/permissions.decorator';
 import { CONTENT_UPDATE } from '../auth/quiz-permissions';
 import { BountyService } from './bounty.service';
-import { CreateBountyDto, ReviewBountyDto } from './dto/bounty.dto';
+import {
+  CreateBountyDto,
+  ReviewBountyDto,
+  UpdateBountyDto,
+} from './dto/bounty.dto';
 import { BountyAssignmentStatus, BountyStatus } from '@prisma/client';
 
 @Controller('admin/bounties')
@@ -36,10 +40,7 @@ export class BountyAdminController {
 
   @Permissions(...CONTENT_UPDATE)
   @Put(':id')
-  async updateBounty(
-    @Param('id') id: string,
-    @Body() dto: Partial<CreateBountyDto>,
-  ) {
+  async updateBounty(@Param('id') id: string, @Body() dto: UpdateBountyDto) {
     return this.bountyService.updateBounty(id, dto);
   }
 

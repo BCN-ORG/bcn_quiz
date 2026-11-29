@@ -27,8 +27,10 @@ import { MockCoinWalletService } from '../wallet/mock-coin-wallet.service';
 import { XpService } from '../xp/xp.service';
 
 const PVP_QUESTIONS_PER_MATCH = 5;
-const PVP_DAILY_COIN_MATCH_CAP = 5;
-const PVP_WIN_COINS = 10;
+const PVP_DAILY_COIN_MATCH_CAP = 3;
+const PVP_DAILY_XP_MATCH_CAP = 5;
+const PVP_MIN_REWARD_DURATION_MS = 10_000;
+const PVP_WIN_COINS = 5;
 const PVP_WIN_XP = 30;
 const PVP_LOSS_XP = 10;
 
@@ -457,15 +459,43 @@ export class PvpService {
         },
       });
 
-      await this.xpService.award(
-        uid,
-        XpSourceType.PVP_MATCH,
-        `pvp:${matchId}:${uid}`,
-        outcome === 'WIN' ? PVP_WIN_XP : PVP_LOSS_XP,
-      );
+      const day = businessDate(new Date());
+      const dayStart = new Date(`${day}T00:00:00.000+07:00`);
+      const matchMeta = await this.prisma.pvpMatch
+        .findUnique({
+          where: { id: matchId },
+          select: { startedAt: true, endedAt: true },
+        })
+        .catch(() => null);
+      const durationMs =
+        matchMeta?.startedAt && matchMeta?.endedAt
+          ? matchMeta.endedAt.getTime() - matchMeta.startedAt.getTime()
+          : PVP_MIN_REWARD_DURATION_MS;
+      const meetsMinDuration = durationMs >= PVP_MIN_REWARD_DURATION_MS;
+
+      if (meetsMinDuration) {
+        const todayPlayed = await this.prisma.pvpMatch.count({
+          where: {
+            status: PvpMatchStatus.COMPLETED,
+            endedAt: { gte: dayStart },
+            OR: [{ player1Id: uid }, { player2Id: uid }],
+          },
+        });
+        if (todayPlayed <= PVP_DAILY_XP_MATCH_CAP) {
+          await this.xpService.award(
+            uid,
+            XpSourceType.PVP_MATCH,
+            `pvp:${matchId}:${uid}`,
+            outcome === 'WIN' ? PVP_WIN_XP : PVP_LOSS_XP,
+          );
+        }
+      }
 
       if (outcome === 'WIN') {
-        await this.awardWinCoinsIfUnderDailyCap(uid, matchId);
+        if (meetsMinDuration) {
+          const opponentId = uid === p1Id ? p2Id : p1Id;
+          await this.awardWinCoinsIfUnderDailyCap(uid, opponentId, matchId);
+        }
         if (nextStreak === 5) {
           void this.discordWebhook?.sendAnnouncement({
             title: '🔥 Chuỗi thắng 5 trận PvP 1v1 liên tiếp!',
@@ -488,19 +518,35 @@ export class PvpService {
     ]);
   }
 
-  private async awardWinCoinsIfUnderDailyCap(userId: string, matchId: string) {
+  private async awardWinCoinsIfUnderDailyCap(
+    userId: string,
+    opponentId: string,
+    matchId: string,
+  ) {
     const day = businessDate(new Date());
     const dayStart = new Date(`${day}T00:00:00.000+07:00`);
-    const todayWins = await this.prisma.pvpMatch
-      .count({
+    // Fail-closed on DB error + anti-collusion: max 3 rewarded wins/day and max 1 vs same opponent/day
+    const [todayWins, todayWinsVsOpponent] = await Promise.all([
+      this.prisma.pvpMatch.count({
         where: {
           winnerId: userId,
           status: PvpMatchStatus.COMPLETED,
           endedAt: { gte: dayStart },
         },
-      })
-      .catch(() => 0);
-    if (todayWins > PVP_DAILY_COIN_MATCH_CAP) return;
+      }),
+      this.prisma.pvpMatch.count({
+        where: {
+          winnerId: userId,
+          status: PvpMatchStatus.COMPLETED,
+          endedAt: { gte: dayStart },
+          OR: [
+            { player1Id: userId, player2Id: opponentId },
+            { player1Id: opponentId, player2Id: userId },
+          ],
+        },
+      }),
+    ]);
+    if (todayWins > PVP_DAILY_COIN_MATCH_CAP || todayWinsVsOpponent > 1) return;
 
     const idempotencyKey = `pvp:win:${matchId}:${userId}`;
     const reason = `Thưởng thắng trận PvP 1v1 (${matchId.slice(-6)})`;

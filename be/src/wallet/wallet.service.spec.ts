@@ -11,9 +11,11 @@ describe('MockCoinWalletService', () => {
     mockWallet: {
       upsert: jest.Mock;
       findUnique: jest.Mock;
+      findUniqueOrThrow: jest.Mock;
       findMany: jest.Mock;
       create: jest.Mock;
       update: jest.Mock;
+      updateMany: jest.Mock;
     };
     mockWalletTransaction: {
       findUnique: jest.Mock;
@@ -35,9 +37,11 @@ describe('MockCoinWalletService', () => {
       mockWallet: {
         upsert: jest.fn(),
         findUnique: jest.fn(),
+        findUniqueOrThrow: jest.fn(),
         findMany: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
       mockWalletTransaction: {
         findUnique: jest.fn(),
@@ -153,9 +157,10 @@ describe('MockCoinWalletService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('returns existing transaction if idempotencyKey already processed', async () => {
+    it('returns existing transaction if idempotencyKey already processed by same sender', async () => {
       const existingTx = {
         id: 'tx-1',
+        userId: 'user-1',
         reference: 'TX-SENT-123',
         idempotencyKey: 'idem-1',
         amount: 50,
@@ -179,6 +184,22 @@ describe('MockCoinWalletService', () => {
       expect(result.transaction).toBe(existingTx);
       expect(result.senderBalance).toBe(150);
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('rejects idempotencyKey belonging to another user', async () => {
+      prismaMock.mockWalletTransaction.findUnique.mockResolvedValue({
+        id: 'tx-other',
+        userId: 'user-other',
+        reference: 'TX-SENT-OTHER',
+        idempotencyKey: 'idem-stolen',
+        amount: 50,
+        type: MockWalletTxType.SENT,
+        status: MockWalletTxStatus.SUCCESS,
+      });
+
+      await expect(
+        service.transferCoin('user-1', 'Alice', 'user-2', 50, 'idem-stolen'),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('rejects if recipient does not exist in Profiles or MockWallet', async () => {
@@ -251,9 +272,12 @@ describe('MockCoinWalletService', () => {
         return Promise.resolve(null);
       });
 
+      prismaMock.mockWallet.updateMany.mockResolvedValue({ count: 1 });
+      prismaMock.mockWallet.findUniqueOrThrow.mockResolvedValue({
+        ...senderWallet,
+        balance: 60,
+      });
       prismaMock.mockWallet.update.mockImplementation(({ where }) => {
-        if (where.id === 'w-1')
-          return Promise.resolve({ ...senderWallet, balance: 60 });
         if (where.id === 'w-2')
           return Promise.resolve({ ...recipientWallet, balance: 90 });
         return Promise.resolve(null);
@@ -279,8 +303,8 @@ describe('MockCoinWalletService', () => {
         'Tặng bạn Bob',
       );
 
-      expect(prismaMock.mockWallet.update).toHaveBeenCalledWith({
-        where: { id: 'w-1' },
+      expect(prismaMock.mockWallet.updateMany).toHaveBeenCalledWith({
+        where: { id: 'w-1', balance: { gte: 40 } },
         data: { balance: { decrement: 40 } },
       });
       expect(prismaMock.mockWallet.update).toHaveBeenCalledWith({

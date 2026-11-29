@@ -57,7 +57,7 @@ import { MockBossCoinProvider } from './coin/mock-boss-coin.provider';
             return {
               success: res.success,
               externalTxId: res.externalTxId,
-              status: res.status === 'UNKNOWN' ? 'FAILED' : res.status,
+              status: res.status === 'UNKNOWN' ? 'PENDING' : res.status,
               errorMessage: res.errorMessage,
             };
           },

@@ -60,7 +60,7 @@ export const QUEST_DEFINITIONS: readonly QuestDefinition[] = [
     metric: 'DAILY_ALL_3',
     target: 3,
     rewardXp: 20,
-    rewardCoins: 15,
+    rewardCoins: 8,
   },
   {
     code: 'weekly_quiz_5',
@@ -70,7 +70,7 @@ export const QUEST_DEFINITIONS: readonly QuestDefinition[] = [
     metric: 'WEEKLY_QUIZ_5',
     target: 5,
     rewardXp: 100,
-    rewardCoins: 20,
+    rewardCoins: 7,
   },
   {
     code: 'weekly_boss_3',
@@ -80,7 +80,7 @@ export const QUEST_DEFINITIONS: readonly QuestDefinition[] = [
     metric: 'WEEKLY_BOSS_3',
     target: 3,
     rewardXp: 100,
-    rewardCoins: 25,
+    rewardCoins: 8,
   },
   {
     code: 'weekly_tower_10',
@@ -90,6 +90,6 @@ export const QUEST_DEFINITIONS: readonly QuestDefinition[] = [
     metric: 'WEEKLY_TOWER_10',
     target: 10,
     rewardXp: 150,
-    rewardCoins: 35,
+    rewardCoins: 9,
   },
 ];

@@ -29,7 +29,7 @@ export const CONSUMABLE_CATALOG: Record<ConsumableType, ConsumableCatalogItem> =
 
 export const MAX_STREAK_FREEZE_QTY = 5;
 export const MYSTERY_CHEST_COST_COINS = 100;
-export const MYSTERY_CHEST_DUPLICATE_REFUND_COINS = 50;
+export const MYSTERY_CHEST_DUPLICATE_REFUND_COINS = 9;
 export const MYSTERY_CHEST_PITY_THRESHOLD = 5;
 
 export interface MysteryChestPoolItem {

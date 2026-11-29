@@ -287,6 +287,11 @@ export class MockCoinWalletService implements CoinWalletService {
         where: { idempotencyKey: cleanIdempotencyKey },
       });
       if (existingTx) {
+        if (existingTx.userId !== senderId) {
+          throw new BadRequestException(
+            'Mã giao dịch (idempotencyKey) đã được sử dụng bởi tài khoản khác.',
+          );
+        }
         const senderWallet = await this.prisma.mockWallet.findUnique({
           where: { userId: senderId },
         });
@@ -353,12 +358,20 @@ export class MockCoinWalletService implements CoinWalletService {
         });
       }
 
-      // 4. Update balances atomically
-      const updatedSender = await tx.mockWallet.update({
-        where: { id: senderWallet.id },
+      // 4. Update balances atomically with balance >= amount guard (prevents concurrent overdraft)
+      const debitGuard = await tx.mockWallet.updateMany({
+        where: { id: senderWallet.id, balance: { gte: amount } },
         data: {
           balance: { decrement: amount },
         },
+      });
+      if (debitGuard.count === 0) {
+        throw new BadRequestException(
+          `Số dư coin không đủ để thực hiện giao dịch (cần ${amount} Coin).`,
+        );
+      }
+      const updatedSender = await tx.mockWallet.findUniqueOrThrow({
+        where: { id: senderWallet.id },
       });
 
       const updatedRecipient = await tx.mockWallet.update({
@@ -668,13 +681,21 @@ export class MockCoinWalletService implements CoinWalletService {
         );
       }
 
-      const updatedWallet = await tx.mockWallet.update({
-        where: { userId },
+      const debitGuard = await tx.mockWallet.updateMany({
+        where: { userId, balance: { gte: amount } },
         data: {
           balance: { decrement: amount },
           lastSyncedAt: now,
           syncStatus: 'SYNCED',
         },
+      });
+      if (debitGuard.count === 0) {
+        throw new BadRequestException(
+          `Số dư không đủ (cần ${amount.toLocaleString('vi-VN')} Coin).`,
+        );
+      }
+      const updatedWallet = await tx.mockWallet.findUniqueOrThrow({
+        where: { userId },
       });
 
       const transaction = await tx.mockWalletTransaction.create({

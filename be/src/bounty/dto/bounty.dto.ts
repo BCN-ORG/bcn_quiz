@@ -105,6 +105,59 @@ export class CreateBountyDto {
   maxParticipants?: number;
 }
 
+export class UpdateBountyDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  description?: string;
+
+  @IsOptional()
+  @IsEnum(BountyCategory)
+  category?: BountyCategory;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  difficulty?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(9, { message: 'Thưởng Bounty tối đa 9 coin để tránh lạm phát' })
+  rewardCoins?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(10)
+  rewardXp?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(10)
+  durationMinutes?: number;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  clientName?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  clientRole?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  maxParticipants?: number;
+}
+
 export class ReviewBountyDto {
   @IsNotEmpty()
   @IsIn(['APPROVED', 'REJECTED'])

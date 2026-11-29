@@ -25,6 +25,8 @@ export const SEASON_PASS_TIERS: readonly SeasonTierConfig[] = Array.from(
     const tier = idx + 1;
     const requiredXp = tier * SEASON_PASS_TIER_XP;
 
+    // Anti-inflation & live-cap (<= 9 Coin/reward) balanced Free Track (~72 Coins/month + 4 Streak Freezes)
+    const freeCoins = 3 + Math.floor(tier / 6);
     const free: SeasonTierReward =
       tier % 5 === 0
         ? {
@@ -34,10 +36,11 @@ export const SEASON_PASS_TIERS: readonly SeasonTierConfig[] = Array.from(
           }
         : {
             type: 'COIN',
-            amount: 5 + Math.floor(tier / 2),
-            label: `+${5 + Math.floor(tier / 2)} Coin`,
+            amount: freeCoins,
+            label: `+${freeCoins} Coin`,
           };
 
+    // Anti-inflation & live-cap (<= 9 Coin/reward) balanced Premium Track (~112 Coins + 4x 2x XP + 2 Exclusive Cosmetics for 300 Coin pass)
     let premium: SeasonTierReward;
     if (tier === 20) {
       premium = {
@@ -58,7 +61,7 @@ export const SEASON_PASS_TIERS: readonly SeasonTierConfig[] = Array.from(
         label: 'Thẻ Nhân Đôi XP (24h)',
       };
     } else {
-      const coins = 15 + tier * 2;
+      const coins = Math.min(9, 6 + Math.floor(tier / 5));
       premium = {
         type: 'COIN',
         amount: coins,

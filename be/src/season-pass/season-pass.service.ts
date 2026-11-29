@@ -169,7 +169,9 @@ export class SeasonPassService {
     }
 
     const reward = track === 'free' ? cfg.free : cfg.premium;
-    const lockKey = `season:claim:${state.season.id}:${userId}:${tier}:${track}`;
+    // Lock per (seasonId, userId) so concurrent claims across different tiers
+    // can never overwrite claimedFreeTiers / claimedPremiumTiers arrays.
+    const lockKey = `season:claim:${state.season.id}:${userId}`;
 
     const acquired = await this.prisma.$transaction(async (tx) => {
       if (typeof tx.$executeRaw === 'function') {

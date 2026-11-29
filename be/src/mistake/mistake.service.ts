@@ -197,21 +197,19 @@ export class MistakeService {
       }
       const quiz = quizMap.get(ans.quizId);
       if (!quiz) continue;
+      // Anti-farming: only allow reviewing questions that are actually ACTIVE mistakes of this user
+      const prev = itemMap.get(ans.quizId);
+      if (!prev || prev.status !== MistakeStatus.ACTIVE) continue;
+
       const isCorrect =
         ans.selectedAnswer.trim().toLowerCase() ===
         quiz.answer.trim().toLowerCase();
       if (isCorrect) correct += 1;
 
-      const prev = itemMap.get(ans.quizId);
-      const nextConsecutive = isCorrect
-        ? (prev?.consecutiveCorrect ?? 0) + 1
-        : 0;
+      const nextConsecutive = isCorrect ? prev.consecutiveCorrect + 1 : 0;
       const nextStatus =
         nextConsecutive >= 2 ? MistakeStatus.MASTERED : MistakeStatus.ACTIVE;
-      if (
-        nextStatus === MistakeStatus.MASTERED &&
-        prev?.status !== MistakeStatus.MASTERED
-      ) {
+      if (nextStatus === MistakeStatus.MASTERED) {
         masteredNow += 1;
       }
 
@@ -219,22 +217,13 @@ export class MistakeService {
         ? new Date(now + 24 * 3600_000)
         : new Date(now + 4 * 3600_000);
 
-      await this.prisma.userMistakeItem.upsert({
+      await this.prisma.userMistakeItem.update({
         where: { userId_quizId: { userId, quizId: quiz.id } },
-        update: {
+        data: {
           consecutiveCorrect: nextConsecutive,
           wrongCount: isCorrect ? undefined : { increment: 1 },
           status: nextStatus,
           lastWrongAt: isCorrect ? undefined : new Date(now),
-          nextReviewAt,
-        },
-        create: {
-          userId,
-          quizId: quiz.id,
-          topicId: quiz.topicId,
-          wrongCount: isCorrect ? 0 : 1,
-          consecutiveCorrect: nextConsecutive,
-          status: nextStatus,
           nextReviewAt,
         },
       });

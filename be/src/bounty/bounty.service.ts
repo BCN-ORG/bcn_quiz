@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -432,6 +433,12 @@ export class BountyService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy bài nộp.');
     }
 
+    if (assignment.userId === reviewerId) {
+      throw new ForbiddenException(
+        'Bạn không thể tự phê duyệt bài nộp Bounty của chính mình.',
+      );
+    }
+
     if (assignment.status !== BountyAssignmentStatus.SUBMITTED) {
       throw new BadRequestException(
         `Không thể chấm bài ở trạng thái ${assignment.status}. Chỉ bài nộp SUBMITTED mới được duyệt.`,
@@ -439,17 +446,29 @@ export class BountyService implements OnModuleInit {
     }
 
     const now = new Date();
-    const updated = await this.prisma.bountyAssignment.update({
-      where: { id: assignmentId },
+    const targetStatus =
+      status === 'APPROVED'
+        ? BountyAssignmentStatus.APPROVED
+        : BountyAssignmentStatus.REJECTED;
+    const claim = await this.prisma.bountyAssignment.updateMany({
+      where: {
+        id: assignmentId,
+        status: BountyAssignmentStatus.SUBMITTED,
+      },
       data: {
-        status:
-          status === 'APPROVED'
-            ? BountyAssignmentStatus.APPROVED
-            : BountyAssignmentStatus.REJECTED,
+        status: targetStatus,
         reviewedAt: now,
         reviewedBy: reviewerId,
         reviewFeedback: feedback || null,
       },
+    });
+    if (claim.count === 0) {
+      throw new BadRequestException(
+        'Bài nộp đã được duyệt bởi quản trị viên khác trước đó.',
+      );
+    }
+    const updated = await this.prisma.bountyAssignment.findUniqueOrThrow({
+      where: { id: assignmentId },
       include: { bounty: true },
     });
 

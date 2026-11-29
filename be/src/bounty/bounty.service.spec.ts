@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BountyAssignmentStatus,
@@ -54,8 +54,10 @@ describe('BountyService', () => {
       findFirst: jest.fn(),
       findMany: jest.fn(),
       findUnique: jest.fn(),
+      findUniqueOrThrow: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
+      updateMany: jest.fn(),
       count: jest.fn(),
     },
     bountyRewardTransaction: {
@@ -260,6 +262,21 @@ describe('BountyService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
+    it('rejects self-approval when reviewer is the assignee', async () => {
+      mockPrisma.bountyAssignment.findUnique.mockResolvedValue({
+        id: 'assign_1',
+        userId: 'admin_1',
+        bountyId: 'bounty_123',
+        status: BountyAssignmentStatus.SUBMITTED,
+        bounty: mockBounty,
+      });
+
+      await expect(
+        service.reviewSubmission('assign_1', 'admin_1', 'APPROVED'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockPrisma.bountyAssignment.updateMany).not.toHaveBeenCalled();
+    });
+
     it('approves submitted assignment without immediately rewarding coins/XP, and notifies user', async () => {
       mockPrisma.bountyAssignment.findUnique.mockResolvedValue({
         id: 'assign_1',
@@ -269,7 +286,8 @@ describe('BountyService', () => {
         bounty: mockBounty,
       });
 
-      mockPrisma.bountyAssignment.update.mockResolvedValue({
+      mockPrisma.bountyAssignment.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.bountyAssignment.findUniqueOrThrow.mockResolvedValue({
         id: 'assign_1',
         userId: 'user_1',
         bountyId: 'bounty_123',
@@ -300,7 +318,8 @@ describe('BountyService', () => {
         bounty: mockBounty,
       });
 
-      mockPrisma.bountyAssignment.update.mockResolvedValue({
+      mockPrisma.bountyAssignment.updateMany.mockResolvedValue({ count: 1 });
+      mockPrisma.bountyAssignment.findUniqueOrThrow.mockResolvedValue({
         id: 'assign_1',
         userId: 'user_1',
         bountyId: 'bounty_123',

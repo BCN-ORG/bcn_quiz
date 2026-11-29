@@ -81,6 +81,24 @@ describe('ShopService', () => {
     expect(capped.mockWallet.debitPurchase).not.toHaveBeenCalled();
   });
 
+  it('does NOT grant consumable when debitPurchase reports replayed idempotencyKey (debited: false)', async () => {
+    process.env.COIN_PROVIDER = 'mock';
+    const { service, prisma, mockWallet } = makeSetup({ freezeQty: 1 });
+    mockWallet.debitPurchase.mockResolvedValueOnce({
+      debited: false,
+      balance: 200,
+    });
+
+    const res = await service.purchaseConsumable(
+      'u1',
+      ConsumableType.STREAK_FREEZE,
+      'idem-replayed',
+    );
+    expect(res.purchased).toBe(false);
+    expect(res.alreadyProcessed).toBe(true);
+    expect(prisma.userInventoryItem.upsert).not.toHaveBeenCalled();
+  });
+
   it('guarantees an unowned cosmetic at pity 5 (4 -> 5) and resets pity to 0', async () => {
     process.env.COIN_PROVIDER = 'mock';
     const { service, prisma } = makeSetup({ pity: 4, unlocked: [] });

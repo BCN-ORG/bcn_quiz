@@ -202,7 +202,7 @@ export default function PvpPage() {
           </span>
           <h1 className="arena-hero__title">Đấu Trường PvP 1v1</h1>
           <p className="arena-hero__sub">
-            Thách đấu 5 câu hỏi tốc độ theo thời gian thực · Thưởng +30 XP & +10 Coin khi thắng (tối đa 5 trận thưởng Coin/ngày).
+            Thách đấu 5 câu hỏi tốc độ theo thời gian thực · Thưởng +30 XP & +5 Coin khi thắng (tối đa 3 trận thưởng Coin/ngày, 1 lần/đối thủ/ngày).
           </p>
         </div>
 
