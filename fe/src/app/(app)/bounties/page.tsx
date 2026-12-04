@@ -130,6 +130,9 @@ export default function BountyBoardPage() {
   useEffect(() => {
     if (!activeAssignment || activeAssignment.status !== 'IN_PROGRESS') return;
 
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let expiredFired = false;
+
     const calculateTime = () => {
       const now = Date.now();
       const expiresAt = new Date(activeAssignment.expiresAt).getTime();
@@ -143,14 +146,18 @@ export default function BountyBoardPage() {
 
       setTimeLeft({ minutes, seconds, percent });
 
-      if (diff <= 0) {
-        fetchData();
+      if (diff <= 0 && !expiredFired) {
+        expiredFired = true;
+        if (interval) clearInterval(interval);
+        void fetchData();
       }
     };
 
     calculateTime();
-    const interval = setInterval(calculateTime, 1000);
-    return () => clearInterval(interval);
+    interval = setInterval(calculateTime, 1000);
+    return () => {
+      if (interval) clearInterval(interval);
+    };
   }, [activeAssignment]);
 
   // Filtered bounties

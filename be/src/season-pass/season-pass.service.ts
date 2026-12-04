@@ -371,6 +371,13 @@ export class SeasonPassService {
           res.externalTxId,
           res.responsePayload,
         );
+      } else if (res.status === 'FAILED') {
+        await this.coinTrackingService.recordFailed(
+          idempotencyKey,
+          res.errorMessage,
+          res.responsePayload,
+          res.errorCode,
+        );
       }
       return;
     }

@@ -109,9 +109,9 @@ export default function HistoryPage() {
                   <div className="card-meta">
                     <Status value="SUBMITTED" />
                     <span><Check size={16} /> {item.correctCount ?? 0}</span>
-                    <span><X size={16} /> {(item.quizTotal ?? item.answeredCount) - (item.correctCount ?? 0)}</span>
+                    <span><X size={16} /> {Math.max(0, (item.quizTotal ?? item.answeredCount) - (item.correctCount ?? 0))}</span>
                     <span><Clock size={16} /> {Math.round((item.durationMs || 0) / 1000)}s</span>
-                    <strong>{Math.round((item.score || 0) * 100)}%</strong>
+                    <strong>{Math.min(100, Math.round((item.score || 0) * 100))}%</strong>
                   </div>
                 </Link>
               );

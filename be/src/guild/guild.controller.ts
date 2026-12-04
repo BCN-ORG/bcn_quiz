@@ -163,6 +163,7 @@ export class GuildController {
       tag?: string;
       description?: string;
       maxMembers?: number;
+      joinPolicy?: 'OPEN' | 'APPROVAL';
     },
   ) {
     return this.guildService.updateAdminGuild(id, body ?? {});

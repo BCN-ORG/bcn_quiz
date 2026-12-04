@@ -104,7 +104,7 @@ export class TowerController {
     return this.reconciliationService.reconcilePendingAndUnknown();
   }
 
-  @Permissions(...CONTENT_READ)
+  @Permissions(...CONTENT_UPDATE)
   @Get('admin/pool/stats')
   async getPoolStats(@Query('seasonKey') seasonKey?: string) {
     return this.poolService.getPoolStats(seasonKey);
@@ -117,7 +117,7 @@ export class TowerController {
     return this.poolService.syncPool();
   }
 
-  @Permissions(...CONTENT_READ)
+  @Permissions(...CONTENT_UPDATE)
   @Get('admin/distribution')
   async getDistribution() {
     return this.distributionService.getActiveConfig();

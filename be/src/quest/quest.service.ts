@@ -97,7 +97,11 @@ export class QuestService {
         .catch(() => 0),
       this.prisma.bossBattleSession
         .count({
-          where: { userId, endedAt: { gte: dayStart } },
+          where: {
+            userId,
+            endedAt: { gte: dayStart },
+            correctCount: { gt: 0 },
+          },
         })
         .catch(() => 0),
       this.prisma.bountyAssignment
@@ -112,7 +116,11 @@ export class QuestService {
         .catch(() => 0),
       this.prisma.bossBattleSession
         .count({
-          where: { userId, endedAt: { gte: weekStart } },
+          where: {
+            userId,
+            endedAt: { gte: weekStart },
+            correctCount: { gt: 0 },
+          },
         })
         .catch(() => 0),
       this.prisma.towerFloorAttempt

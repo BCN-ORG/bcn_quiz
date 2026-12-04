@@ -191,6 +191,7 @@ export class MistakeService {
       status: MistakeStatus;
     }> = [];
 
+    const seenQuizIds = new Set<string>();
     for (const ans of answers) {
       if (
         typeof ans?.quizId !== 'string' ||
@@ -198,6 +199,8 @@ export class MistakeService {
       ) {
         continue;
       }
+      if (seenQuizIds.has(ans.quizId)) continue;
+      seenQuizIds.add(ans.quizId);
       const quiz = quizMap.get(ans.quizId);
       if (!quiz) continue;
       // Anti-farming: only allow reviewing questions that are actually ACTIVE mistakes of this user
@@ -301,6 +304,13 @@ export class MistakeService {
           idempotencyKey,
           res.externalTxId,
           res.responsePayload,
+        );
+      } else if (res.status === 'FAILED') {
+        await this.coinTrackingService.recordFailed(
+          idempotencyKey,
+          res.errorMessage,
+          res.responsePayload,
+          res.errorCode,
         );
       }
       return;

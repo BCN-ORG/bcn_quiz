@@ -12,7 +12,7 @@ import {
 import type { Request as ExpressRequest } from 'express';
 import { Throttle } from '@nestjs/throttler';
 import { Permissions } from '../auth/decorators/permissions.decorator';
-import { CONTENT_READ, CONTENT_UPDATE } from '../auth/quiz-permissions';
+import { CONTENT_UPDATE } from '../auth/quiz-permissions';
 import { SupportService } from './support.service';
 import {
   CreateSupportTicketDto,
@@ -25,7 +25,6 @@ export class SupportController {
   constructor(private readonly supportService: SupportService) {}
 
   @Post('tickets')
-  @Permissions(...CONTENT_READ)
   @Throttle({ default: { ttl: 300_000, limit: 5 } })
   async createTicket(
     @Request() req: ExpressRequest,
@@ -35,7 +34,6 @@ export class SupportController {
   }
 
   @Get('tickets/me')
-  @Permissions(...CONTENT_READ)
   async listMyTickets(@Request() req: ExpressRequest) {
     return this.supportService.listMyTickets(this.requireUserId(req));
   }

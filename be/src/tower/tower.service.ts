@@ -545,13 +545,14 @@ export class TowerService {
       throw new BadRequestException('Không tìm thấy lượt chơi đang hoạt động');
     }
 
-    // Reject stale answer/timeout for a question that is no longer active
+    // Reject missing or stale answer/timeout token for a question that is no longer active
     const expectedQuestionKey =
       attempt.currentQuestionToken || attempt.currentQuizId;
     if (
-      quizId &&
-      quizId !== expectedQuestionKey &&
-      quizId !== attempt.currentQuizId
+      (attempt.currentQuestionToken && !quizId) ||
+      (quizId &&
+        quizId !== expectedQuestionKey &&
+        quizId !== attempt.currentQuizId)
     ) {
       throw new BadRequestException(
         'Câu hỏi này đã hết hạn hoặc đã được trả lời',
@@ -866,7 +867,14 @@ export class TowerService {
       where: { userId },
       orderBy: { createdAt: 'desc' },
       take: limit,
-      include: {
+      select: {
+        id: true,
+        floor: true,
+        rewardCoins: true,
+        status: true,
+        processedAt: true,
+        createdAt: true,
+        updatedAt: true,
         season: {
           select: {
             seasonKey: true,

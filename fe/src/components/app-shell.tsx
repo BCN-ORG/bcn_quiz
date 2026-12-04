@@ -12,10 +12,12 @@ import {
   CaretDown,
   CheckSquare as FileCheck,
   Coins,
+  Crosshair,
   Crown,
   Exam,
   Folders,
   Gauge,
+  Gift,
   ClockCounterClockwise,
   GraduationCap,
   Headset,
@@ -38,6 +40,7 @@ import {
 } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 import {
+  canCreateContent,
   canManageContent,
   canReadQuestions,
   canReadResults,
@@ -137,6 +140,10 @@ const navGroups: NavGroup[] = [
       { href: '/admin?tab=boss', label: 'Sự kiện Boss', icon: Sword, allow: canUpdateContent },
       { href: '/admin?tab=bounties', label: 'Nhiệm vụ Freelancer', icon: Coins, allow: canUpdateContent },
       { href: '/admin?tab=coins', label: 'Giao dịch Coin', icon: Receipt, allow: canUpdateContent },
+      { href: '/admin?tab=season-pass', label: 'Season Pass', icon: Crown, allow: canUpdateContent },
+      { href: '/admin?tab=pvp', label: 'Đấu trường PvP', icon: Crosshair, allow: canUpdateContent },
+      { href: '/admin?tab=guilds', label: 'Bang hội', icon: UsersThree, allow: canUpdateContent },
+      { href: '/admin?tab=arena-ops', label: 'Vận hành Arena', icon: Gift, allow: canUpdateContent },
       { href: '/admin?tab=support', label: 'Hỗ trợ / Report', icon: Headset, allow: canUpdateContent },
     ],
   },
@@ -215,6 +222,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
   const [profileOpen, setProfileOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [supportInitialTab, setSupportInitialTab] = useState<'create' | 'history'>('create');
+
+  useEffect(() => {
+    const onOpenSupport = () => {
+      setSupportInitialTab('history');
+      setSupportOpen(true);
+    };
+    window.addEventListener('bcn:open-support-history', onOpenSupport);
+    return () => window.removeEventListener('bcn:open-support-history', onOpenSupport);
+  }, []);
   const [certs, setCerts] = useState<MyCertificateRequest[] | null>(null);
   const [weeklyRank, setWeeklyRank] = useState<number | null>(null);
   const [certsError, setCertsError] = useState(false);
@@ -544,11 +561,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="topbar-tagline">Học chắc từng chủ đề</span>
           <div className="topbar-actions">
             {/* Nút tắt sang trang Quản trị, chỉ hiện với tài khoản quản trị (kịch bản Figma 05/11/2026) */}
-            {canManageContent(user) ? <Link className="button" href="/admin"><Plus /> Tạo khóa học</Link> : null}
+            {canCreateContent(user) ? <Link className="button" href="/admin"><Plus /> Tạo khóa học</Link> : null}
             <button
               type="button"
               className="button secondary btn-sm topbar-support-btn"
-              onClick={() => setSupportOpen(true)}
+              onClick={() => {
+                setSupportInitialTab('create');
+                setSupportOpen(true);
+              }}
               aria-label="Báo lỗi và Hỗ trợ"
               title="Báo lỗi / Hỗ trợ trực tiếp"
             >
@@ -587,7 +607,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         ))}
       </nav>
-      <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
+      <SupportModal
+        open={supportOpen}
+        initialTab={supportInitialTab}
+        onClose={() => setSupportOpen(false)}
+      />
       <ExamSecurityGuard />
     </div>
   );

@@ -40,15 +40,24 @@ export default function VerifyCertificatePage() {
     }
   };
 
+  const skipNextSuggestRef = useRef(false);
+
   useEffect(() => {
     const initialCode =
       new URLSearchParams(window.location.search).get('code')?.trim() || '';
-    setCode(initialCode);
-    if (initialCode) void verify(initialCode);
+    if (initialCode) {
+      skipNextSuggestRef.current = true;
+      setCode(initialCode);
+      void verify(initialCode);
+    }
   }, []);
 
   useEffect(() => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current);
+    if (skipNextSuggestRef.current) {
+      skipNextSuggestRef.current = false;
+      return;
+    }
     const q = code.trim();
     if (q.length < 2) {
       setSuggestions([]);
@@ -74,6 +83,7 @@ export default function VerifyCertificatePage() {
   };
 
   const pick = (item: Suggestion) => {
+    skipNextSuggestRef.current = true;
     setCode(item.certificateCode);
     setOpen(false);
     void verify(item.certificateCode);

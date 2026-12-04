@@ -509,22 +509,27 @@ export default function BossPage() {
   );
 
   // ---------------------------------------------------------------------------
-  // 5-Minute Session Countdown Timer
+  // 5-Minute Session Countdown Timer (ticks in combat AND in lobby resume banner)
   // ---------------------------------------------------------------------------
+  const hasLobbyActive = !isPlaying && Boolean(overview?.activeSession);
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying && !hasLobbyActive) return;
     const timer = setInterval(() => {
       setSessionRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          void handleTimeUp();
+          if (isPlaying) {
+            void handleTimeUp();
+          } else {
+            void fetchOverview();
+          }
           return 0;
         }
         return prev - 1;
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [isPlaying, handleTimeUp]);
+  }, [isPlaying, hasLobbyActive, handleTimeUp, fetchOverview]);
 
   // ---------------------------------------------------------------------------
   // 10-Second Question Timer
@@ -618,14 +623,23 @@ export default function BossPage() {
   };
 
   const handleAbandonSession = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     setConfirmAbandon(false);
+    setError(null);
     try {
       await bossApi.abandonSession();
       setIsPlaying(false);
       setCurrentQuestion(null);
-      void fetchOverview();
-    } catch {
-      // Ignore
+      await fetchOverview();
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error ? err.message : "Không thể kết thúc lượt đấu cũ",
+      );
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   };
 
@@ -1235,7 +1249,7 @@ export default function BossPage() {
                     {(() => {
                       const s = Math.max(
                         0,
-                        sessionRemaining ||
+                        sessionRemaining ??
                           overview.activeSession.sessionRemainingSeconds,
                       );
                       const m = Math.floor(s / 60);
@@ -1263,7 +1277,7 @@ export default function BossPage() {
                     onClick={() => void handleAbandonSession()}
                     style={{ flex: "1 1 180px" }}
                   >
-                    Kết thúc lượt cũ &amp; đánh lại
+                    Kết thúc lượt cũ
                   </button>
                 </div>
               </div>

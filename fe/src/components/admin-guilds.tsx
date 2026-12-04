@@ -23,6 +23,7 @@ interface AdminGuildRow {
   leaderName: string;
   memberCount: number;
   maxMembers: number;
+  joinPolicy?: 'OPEN' | 'APPROVAL';
   latestBossDamage: number;
   createdAt: string;
 }
@@ -34,6 +35,7 @@ interface AdminGuildDetail {
   description: string;
   leaderId: string;
   maxMembers: number;
+  joinPolicy?: 'OPEN' | 'APPROVAL';
   latestBossDamage: number;
   members: Array<{
     userId: string;
@@ -59,6 +61,7 @@ export function AdminGuilds({ canDelete }: { canDelete: boolean }) {
   const [editTag, setEditTag] = useState('');
   const [editDesc, setEditDesc] = useState('');
   const [editMax, setEditMax] = useState('10');
+  const [editPolicy, setEditPolicy] = useState<'OPEN' | 'APPROVAL'>('APPROVAL');
 
   const loadList = useCallback(async () => {
     try {
@@ -79,6 +82,7 @@ export function AdminGuilds({ canDelete }: { canDelete: boolean }) {
       setEditTag(d.tag);
       setEditDesc(d.description);
       setEditMax(String(d.maxMembers));
+      setEditPolicy(d.joinPolicy === 'OPEN' ? 'OPEN' : 'APPROVAL');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được chi tiết Bang hội.');
     }
@@ -100,6 +104,7 @@ export function AdminGuilds({ canDelete }: { canDelete: boolean }) {
         tag: editTag,
         description: editDesc,
         maxMembers: Number(editMax) || 10,
+        joinPolicy: editPolicy,
       });
       setNotice('Đã cập nhật thông tin Bang hội.');
       await Promise.all([loadList(), loadDetail(detail.id)]);
@@ -284,17 +289,31 @@ export function AdminGuilds({ canDelete }: { canDelete: boolean }) {
                   />
                 </div>
 
-                <div className="arena-field">
-                  <label htmlFor="ag-max">Sức chứa tối đa (tối đa 50)</label>
-                  <input
-                    id="ag-max"
-                    type="number"
-                    min={detail.members.length}
-                    max={50}
-                    className="arena-input"
-                    value={editMax}
-                    onChange={(e) => setEditMax(e.target.value)}
-                  />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                  <div className="arena-field">
+                    <label htmlFor="ag-max">Sức chứa tối đa (tối đa 50)</label>
+                    <input
+                      id="ag-max"
+                      type="number"
+                      min={detail.members.length}
+                      max={50}
+                      className="arena-input"
+                      value={editMax}
+                      onChange={(e) => setEditMax(e.target.value)}
+                    />
+                  </div>
+                  <div className="arena-field">
+                    <label htmlFor="ag-policy">Chế độ gia nhập</label>
+                    <select
+                      id="ag-policy"
+                      className="arena-input"
+                      value={editPolicy}
+                      onChange={(e) => setEditPolicy(e.target.value as 'OPEN' | 'APPROVAL')}
+                    >
+                      <option value="APPROVAL">Cần xét duyệt</option>
+                      <option value="OPEN">Công khai (tự do)</option>
+                    </select>
+                  </div>
                 </div>
 
                 <div>

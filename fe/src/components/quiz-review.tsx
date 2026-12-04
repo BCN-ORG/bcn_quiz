@@ -8,7 +8,7 @@ import { QuizImage } from '@/components/quiz-image';
 export type ReviewItem = {
   quizId: string;
   content: { text: string; code?: string | null; image?: string | null };
-  options?: { data?: Record<string, string> };
+  options?: { data?: Record<string, string>; is_code?: boolean };
   selectedAnswer: string | null;
   correctAnswer: string;
   isCorrect: boolean | null;
@@ -53,10 +53,17 @@ export function QuizReview({
             const isCorrectOption = label === item.correctAnswer;
             const isSelected = label === item.selectedAnswer;
             const state = isCorrectOption ? 'correct' : isSelected ? 'wrong' : 'neutral';
+            const isCodeOpt = Boolean(item.options?.is_code);
             return (
               <div key={label} className={`answer review ${state}`}>
                 <span>{label}</span>
-                <span><FormattedText text={text} /></span>
+                <span>
+                  {isCodeOpt ? (
+                    <code className="quiz-inline-code">{text}</code>
+                  ) : (
+                    <FormattedText text={text} />
+                  )}
+                </span>
               </div>
             );
           }) : (

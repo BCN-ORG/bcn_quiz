@@ -33,12 +33,18 @@ export function ShopConsumablesPanel({
   );
   const [toast, setToast] = useState<string | null>(null);
 
+  const [loadFailed, setLoadFailed] = useState(false);
+
   const load = useCallback(async () => {
+    setLoadFailed(false);
     try {
       const inv = await questsShopApi.getInventory();
       setInventory(inv);
-    } catch {
-      // handled gracefully
+    } catch (err) {
+      setLoadFailed(true);
+      setError(
+        err instanceof Error ? err.message : 'Không tải được kho vật phẩm.',
+      );
     }
   }, []);
 
@@ -94,7 +100,16 @@ export function ShopConsumablesPanel({
   };
 
   if (!inventory) {
-    return (
+    return loadFailed ? (
+      <div style={{ padding: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <span style={{ color: 'var(--danger)', fontSize: 13.5 }}>
+          {error || 'Không tải được kho vật phẩm.'}
+        </span>
+        <button type="button" className="button secondary btn-sm" onClick={() => void load()}>
+          Thử lại
+        </button>
+      </div>
+    ) : (
       <div style={{ padding: '20px', color: '#94a3b8', fontSize: 13 }}>
         Đang tải kho vật phẩm...
       </div>

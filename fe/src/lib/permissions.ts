@@ -39,11 +39,18 @@ export function canManageContent(user: User | null | undefined) {
   return canCreateContent(user) || canUpdateContent(user) || canDeleteContent(user);
 }
 
-/** True only for platform ADMIN or QUIZ app 'admin' role (exempt from Anti-DevTools / F12 guard). */
+/** True only for platform ADMIN or QUIZ app 'admin' role. */
 export function isAdminUser(user: User | null | undefined): boolean {
   if (!user) return false;
   if (typeof user.role === 'string' && user.role.toUpperCase() === 'ADMIN') {
     return true;
   }
   return (user.roles ?? []).some((r) => r.toLowerCase() === 'admin');
+}
+
+/** True for Admin or Mentor / content managers (exempt from F12 / exam copy guard). */
+export function isStaffUser(user: User | null | undefined): boolean {
+  if (!user) return false;
+  if (isAdminUser(user) || canManageContent(user)) return true;
+  return (user.roles ?? []).some((r) => r.toLowerCase() === 'mentor');
 }

@@ -4,6 +4,7 @@ import {
   Bell,
   BookOpen,
   ChartLineUp,
+  ChatCircleText,
   Check,
   CheckCircle,
   Coins,
@@ -14,6 +15,7 @@ import {
   Target,
   TrendDown,
   Trophy,
+  UsersThree,
   Warning,
 } from '@phosphor-icons/react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -51,6 +53,11 @@ const notificationIcons: Record<string, IconConfig> = {
   BOUNTY_APPROVED: { icon: CheckCircle, color: 'var(--accent)' },
   BOUNTY_REJECTED: { icon: Warning, color: 'var(--danger)' },
   BOUNTY_CLAIMED: { icon: Coins, color: '#eab308' },
+  SUPPORT_TICKET_REPLIED: { icon: ChatCircleText, color: 'var(--accent)' },
+  GUILD_JOIN_REQUEST: { icon: UsersThree, color: '#0284c7' },
+  GUILD_JOIN_APPROVED: { icon: CheckCircle, color: 'var(--accent)' },
+  GUILD_JOIN_REJECTED: { icon: Warning, color: 'var(--danger)' },
+  GUILD_KICKED: { icon: Warning, color: 'var(--danger)' },
 };
 
 const fallbackNotificationIcon: IconConfig = {
@@ -182,7 +189,11 @@ export function NotificationCenter() {
     }
     setOpen(false);
     setToast(null);
-    if (row.type.startsWith('CERTIFICATE_')) router.push('/certificates');
+    if (row.type === 'SUPPORT_TICKET_REPLIED') {
+      window.dispatchEvent(new CustomEvent('bcn:open-support-history'));
+    } else if (row.type.startsWith('GUILD_')) {
+      router.push('/guilds');
+    } else if (row.type.startsWith('CERTIFICATE_')) router.push('/certificates');
     else if (row.type.startsWith('WEEKLY_')) router.push('/leaderboard');
     else if (row.type === 'BOUNTY_APPROVED' || row.type === 'BOUNTY_CLAIMED' || row.type === 'BOUNTY_REJECTED') router.push('/bounties');
     else if (row.type === 'BOUNTY_SUBMITTED') {

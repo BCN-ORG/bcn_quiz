@@ -95,7 +95,10 @@ export default function CertificatesPage() {
 
                     {(item.status === 'REJECTED' || item.status === 'REVOKED') && item.reviewerNote ? (
                       <div className="notice notice-danger cert-rejection-note">
-                        <strong>Lý do từ chối:</strong> {item.reviewerNote}
+                        <strong>
+                          {item.status === 'REVOKED' ? 'Lý do thu hồi:' : 'Lý do từ chối:'}
+                        </strong>{' '}
+                        {item.reviewerNote}
                       </div>
                     ) : null}
 

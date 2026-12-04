@@ -27,6 +27,7 @@ export function DailyWeeklyQuestsCard({
   const [inventory, setInventory] = useState<ShopInventory | null>(null);
   const [claimingCode, setClaimingCode] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeError, setNoticeError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -52,6 +53,7 @@ export function DailyWeeklyQuestsCard({
     if (claimingCode) return;
     setClaimingCode(item.code);
     setNotice(null);
+    setNoticeError(null);
     try {
       const res = await questsShopApi.claimQuest(item.code);
       if (res.claimed) {
@@ -65,7 +67,7 @@ export function DailyWeeklyQuestsCard({
       }
       await load();
     } catch (err) {
-      setNotice(
+      setNoticeError(
         err instanceof Error ? err.message : 'Chưa thể nhận thưởng lúc này.',
       );
     } finally {
@@ -144,6 +146,11 @@ export function DailyWeeklyQuestsCard({
         <div className="arena-notice arena-notice--success">
           <CheckCircle size={17} weight="fill" />
           <span>{notice}</span>
+        </div>
+      ) : null}
+      {noticeError ? (
+        <div className="arena-notice arena-notice--error" role="alert">
+          <span>{noticeError}</span>
         </div>
       ) : null}
 

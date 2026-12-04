@@ -241,6 +241,10 @@ function TopicQuizPage() {
   const submitting = useRef(false);
   const submit = async () => {
     if (!session || submitting.current) return;
+    if (savingCount > 0) {
+      setError('Đang lưu đáp án vừa chọn, vui lòng đợi 1 giây rồi bấm Nộp bài.');
+      return;
+    }
     submitting.current = true;
     setConfirmSubmit(false);
     setSaving(true); setError('');
@@ -379,6 +383,7 @@ function TopicQuizPage() {
               const step = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[event.key];
               if (!step || saving || sessionLost) return;
               event.preventDefault();
+              event.stopPropagation();
               const next = (index + step + options.length) % options.length;
               choose(options[next][0], options[next][1]);
               (event.currentTarget.parentElement?.children[next] as HTMLElement | undefined)?.focus();
@@ -407,9 +412,9 @@ function TopicQuizPage() {
           <button type="button" className={`button secondary quiz-flag ${flagged[quiz.id] ? 'is-flagged' : ''}`} aria-pressed={Boolean(flagged[quiz.id])} onClick={toggleFlag}><Flag weight={flagged[quiz.id] ? 'fill' : 'regular'} /> {flagged[quiz.id] ? 'Bỏ đánh dấu xem lại' : 'Đánh dấu xem lại'}</button>
           <div className="list-actions" style={{ justifyContent: 'space-between', marginTop: 24 }}>
             <button className="button secondary" disabled={current === 0} onClick={() => setCurrent((value) => value - 1)}><ArrowLeft /> Câu trước</button>
-            {current < quizzes.length - 1 ? <button className="button" onClick={() => setCurrent((value) => value + 1)}>Câu tiếp <ArrowRight /></button> : <button className="button" disabled={saving} onClick={() => setConfirmSubmit(true)}><PaperPlaneTilt /> Nộp bài</button>}
+            {current < quizzes.length - 1 ? <button className="button" onClick={() => setCurrent((value) => value + 1)}>Câu tiếp <ArrowRight /></button> : <button className="button" disabled={saving || savingCount > 0} onClick={() => setConfirmSubmit(true)}><PaperPlaneTilt /> Nộp bài</button>}
           </div>
-          {current < quizzes.length - 1 ? <button type="button" className="button secondary quiz-submit-inline" disabled={saving} onClick={() => setConfirmSubmit(true)}><PaperPlaneTilt /> Nộp bài</button> : null}
+          {current < quizzes.length - 1 ? <button type="button" className="button secondary quiz-submit-inline" disabled={saving || savingCount > 0} onClick={() => setConfirmSubmit(true)}><PaperPlaneTilt /> Nộp bài</button> : null}
         </section>
         <aside className="panel quiz-nav">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>

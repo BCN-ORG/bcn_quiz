@@ -929,6 +929,11 @@ export class AttemptService {
           const answeredCount = session.attempts.filter(
             (a) => a.selectedAnswer,
           ).length;
+          const effectiveTotal = Math.max(
+            quizTotal,
+            answeredCount,
+            correctCount,
+          );
           return {
             id: session.id,
             topicId: session.topicId,
@@ -947,9 +952,12 @@ export class AttemptService {
                 : (session.attempts[0]?.durationMs ?? null),
             answeredCount,
             correctCount,
-            // Missing attempts on older sessions count as unanswered/wrong.
-            score: quizTotal > 0 ? correctCount / quizTotal : 0,
-            quizTotal,
+            // Missing attempts on older sessions count as unanswered/wrong; clamp against deleted quizzes.
+            score:
+              effectiveTotal > 0
+                ? Math.min(1, correctCount / effectiveTotal)
+                : 0,
+            quizTotal: effectiveTotal,
           };
         }
 

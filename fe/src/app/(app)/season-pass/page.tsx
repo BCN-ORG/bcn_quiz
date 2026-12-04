@@ -10,7 +10,7 @@ import {
   Sparkle,
 } from '@phosphor-icons/react';
 import { request } from '@/lib/api';
-import { Loading } from '@/components/ui';
+import { ErrorState, Loading } from '@/components/ui';
 import { playChestSfx, triggerCelebrationBurst } from '@/lib/sound-effects';
 
 interface SeasonReward {
@@ -54,9 +54,17 @@ export default function SeasonPassPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
       const res = await request.get<SeasonProgress>('/season-pass/current');
       setData(res);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Không tải được dữ liệu Season Pass.',
+      );
     } finally {
       setLoading(false);
     }
@@ -111,7 +119,15 @@ export default function SeasonPassPage() {
     }
   };
 
-  if (loading || !data) return <Loading label="Đang tải Season Pass..." />;
+  if (loading && !data) return <Loading label="Đang tải Season Pass..." />;
+  if (!data) {
+    return (
+      <ErrorState
+        message={error || 'Không tải được dữ liệu Season Pass.'}
+        retry={() => void load()}
+      />
+    );
+  }
 
   const nextTier = Math.min(data.maxTiers, data.currentTier + 1);
   const nextTierXp = nextTier * data.tierXpStep;

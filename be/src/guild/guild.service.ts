@@ -878,6 +878,7 @@ export class GuildService {
       leaderName: profiles.get(g.leaderId)?.fullName ?? g.leaderId,
       memberCount: g._count.members,
       maxMembers: g.maxMembers,
+      joinPolicy: g.joinPolicy,
       latestBossDamage: g.bossStats[0]?.totalDamage ?? 0,
       createdAt: g.createdAt.toISOString(),
     }));
@@ -910,6 +911,7 @@ export class GuildService {
       description: guild.description,
       leaderId: guild.leaderId,
       maxMembers: guild.maxMembers,
+      joinPolicy: guild.joinPolicy,
       latestBossDamage: guild.bossStats[0]?.totalDamage ?? 0,
       createdAt: guild.createdAt.toISOString(),
       members: guild.members.map((m) => {
@@ -932,6 +934,7 @@ export class GuildService {
       tag?: string;
       description?: string;
       maxMembers?: number;
+      joinPolicy?: 'OPEN' | 'APPROVAL';
     },
   ) {
     const guild = await this.prisma.guild.findUnique({
@@ -979,10 +982,15 @@ export class GuildService {
       );
     }
 
+    const joinPolicy =
+      dto.joinPolicy === 'OPEN' || dto.joinPolicy === 'APPROVAL'
+        ? (dto.joinPolicy as GuildJoinPolicy)
+        : guild.joinPolicy;
+
     try {
       return await this.prisma.guild.update({
         where: { id: guildId },
-        data: { name, tag, description, maxMembers },
+        data: { name, tag, description, maxMembers, joinPolicy },
       });
     } catch (error) {
       if (

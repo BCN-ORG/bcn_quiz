@@ -86,6 +86,7 @@ export default function GuildsPage() {
   const [joinRequests, setJoinRequests] = useState<GuildJoinRequestItem[]>([]);
   const [kickTarget, setKickTarget] = useState<{ userId: string; name: string } | null>(null);
   const [upgradeConfirm, setUpgradeConfirm] = useState(false);
+  const [leaveConfirm, setLeaveConfirm] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -239,6 +240,7 @@ export default function GuildsPage() {
     if (busy) return;
     setBusy(true);
     setError(null);
+    setLeaveConfirm(false);
     try {
       await request.post('/guilds/leave', {});
       await load();
@@ -264,7 +266,7 @@ export default function GuildsPage() {
           </span>
           <h1 className="arena-hero__title">Bang Hội Học Tập & Đua Boss Tuần</h1>
           <p className="arena-hero__sub">
-            Lập tổ đội tối đa 10 học viên, cùng đánh Boss Tuần để cộng dồn sát thương tranh Top Bang hội.
+            Lập tổ đội khởi đầu 10 thành viên (nâng cấp tối đa 50 người), cùng đánh Boss Tuần để cộng dồn sát thương tranh Top Bang hội.
           </p>
         </div>
 
@@ -349,7 +351,7 @@ export default function GuildsPage() {
                 type="button"
                 className="button secondary btn-sm"
                 disabled={busy}
-                onClick={() => void handleLeave()}
+                onClick={() => setLeaveConfirm(true)}
               >
                 <SignOut size={15} /> Rời Bang hội
               </button>
@@ -418,14 +420,19 @@ export default function GuildsPage() {
                           border: '1px solid var(--line)',
                         }}
                       >
-                        {m.role === 'LEADER' ? 'Bang chủ' : 'Thành viên'}
+                        {m.role === 'LEADER'
+                          ? 'Bang chủ'
+                          : m.role === 'OFFICER'
+                            ? 'Phó bang'
+                            : 'Thành viên'}
                       </span>
                     </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                       <span className="arena-lb-score" style={{ fontSize: 13 }}>
                         {m.weeklyDamage.toLocaleString('vi-VN')} DMG
                       </span>
-                      {myGuild.myRole === 'LEADER' && m.role !== 'LEADER' ? (
+                      {((myGuild.myRole === 'LEADER' && m.role !== 'LEADER') ||
+                        (myGuild.myRole === 'OFFICER' && m.role === 'MEMBER')) ? (
                         <button
                           type="button"
                           className="button danger btn-sm"
@@ -765,6 +772,23 @@ export default function GuildsPage() {
         busy={busy}
         onConfirm={() => void handleConfirmUpgrade()}
         onCancel={() => setUpgradeConfirm(false)}
+      />
+      <ConfirmDialog
+        open={leaveConfirm && Boolean(myGuild)}
+        title="Xác nhận rời Bang hội"
+        message={
+          myGuild?.myRole === 'LEADER'
+            ? myGuild.members.length <= 1
+              ? `Bạn là thành viên duy nhất của [${myGuild.tag}] ${myGuild.name}. Rời bang sẽ giải tán Bang hội này vĩnh viễn!`
+              : `Bạn đang là Bang chủ của [${myGuild.tag}] ${myGuild.name}. Nếu rời bang, quyền Bang chủ sẽ tự động chuyển cho thành viên gia nhập sớm nhất.`
+            : `Bạn chắc chắn muốn rời khỏi Bang hội [${myGuild?.tag ?? ''}] ${myGuild?.name ?? ''}?`
+        }
+        confirmLabel="Xác nhận rời bang"
+        danger
+        cancelPrimary
+        busy={busy}
+        onConfirm={() => void handleLeave()}
+        onCancel={() => setLeaveConfirm(false)}
       />
     </div>
   );

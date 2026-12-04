@@ -8,9 +8,9 @@ import {
 import type { Request as ExpressRequest } from 'express';
 
 /**
- * Shared Anti-Bot / Anti-AI-Agent Guard for all Quiz, Attempt, Boss, and PvP endpoints.
+ * Shared Anti-Bot / Anti-AI-Agent Guard for Quiz, Attempt, Boss, and PvP endpoints.
  * Blocks automated HTTP clients, headless browsers, and AI browser-agent frameworks,
- * and enforces browser Origin / Sec-Fetch-Site in production.
+ * and enforces browser Origin / Sec-Fetch-Site on mutating requests in production.
  */
 const BOT_UA_PATTERNS: RegExp[] = [
   /curl\//i,
@@ -44,9 +44,16 @@ const BOT_UA_PATTERNS: RegExp[] = [
   /anthropic/i,
   /claude/i,
   /perplexity/i,
-  /bot\b/i,
+  /(?:^|[^a-z])(?:google|bing|gpt|claude|openai|anthropic|perplexity|ahrefs|semrush|discord|telegram|slack)bot\b/i,
   /crawler/i,
   /spider/i,
+];
+
+const BUILTIN_ALLOWED_ORIGIN_PATTERNS: RegExp[] = [
+  /^https:\/\/([a-z0-9-]+\.)?bcn\.id\.vn$/i,
+  /^https:\/\/([a-z0-9-]+\.)?uside\.id\.vn$/i,
+  /^https:\/\/([a-z0-9-]+\.)?uside\.studio$/i,
+  /^https:\/\/[a-z0-9-]+\.vercel\.app$/i,
 ];
 
 @Injectable()
@@ -66,7 +73,13 @@ export class AntiBotGuard implements CanActivate {
       );
     }
 
-    if (process.env.NODE_ENV === 'production') {
+    // Only enforce Origin / Sec-Fetch-Site on mutating requests in production.
+    // Browsers omit Origin on same-origin GET and EventSource (@Sse) requests.
+    const method = String(req.method ?? 'GET').toUpperCase();
+    const isMutating =
+      method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+
+    if (process.env.NODE_ENV === 'production' && isMutating) {
       const origin = String(req.headers['origin'] ?? '').trim();
       const secFetchSite = String(req.headers['sec-fetch-site'] ?? '')
         .trim()
@@ -80,7 +93,7 @@ export class AntiBotGuard implements CanActivate {
 
       if (!hasValidOrigin && !hasValidSecFetch) {
         this.logger.warn(
-          `[AntiBotGuard] Blocked invalid origin path=${req.path} origin=${origin} secFetchSite=${secFetchSite}`,
+          `[AntiBotGuard] Blocked invalid origin method=${method} path=${req.path} origin=${origin} secFetchSite=${secFetchSite}`,
         );
         throw new ForbiddenException(
           'Yêu cầu không hợp lệ — vui lòng làm bài trực tiếp trên trình duyệt web chính thức.',
@@ -92,6 +105,11 @@ export class AntiBotGuard implements CanActivate {
   }
 
   private isAllowedOrigin(origin: string): boolean {
+    const normalized = origin.replace(/\/+$/, '').toLowerCase();
+    if (BUILTIN_ALLOWED_ORIGIN_PATTERNS.some((re) => re.test(normalized))) {
+      return true;
+    }
+
     const configured = [
       process.env.FRONTEND_URL,
       process.env.CORS_ORIGINS,
@@ -103,7 +121,6 @@ export class AntiBotGuard implements CanActivate {
       .filter(Boolean);
 
     if (configured.length === 0) return true;
-    const normalized = origin.replace(/\/+$/, '').toLowerCase();
     return configured.includes(normalized);
   }
 }

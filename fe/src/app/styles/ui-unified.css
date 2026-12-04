@@ -140,11 +140,14 @@
   font-size: 13.5px;
 }
 
-/* Preserve icon padding on search / prefixed inputs */
+/* Preserve icon padding on search / prefixed inputs (overrides .field input:not(...) specificity) */
 .search-wrap input,
 .leaderboard-search input,
-.admin-search input {
-  padding-left: 40px;
+.admin-search input,
+.field .search-wrap input,
+.field .leaderboard-search input,
+.field .admin-search input {
+  padding-left: 40px !important;
 }
 
 .admin-coins-search-box .search-input {
@@ -185,6 +188,7 @@
 .field select,
 .wallet-select,
 .filter-select-label select,
+select.arena-input,
 .ui-select {
   appearance: none;
   -webkit-appearance: none;
@@ -492,6 +496,21 @@
   white-space: nowrap;
 }
 
+.status-open {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+}
+
+.status-resolved {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.status-closed {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
 .list-row {
   border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
   border-radius: var(--radius-md);
@@ -732,7 +751,7 @@ body.exam-anti-ai .quiz-code-copy-btn {
   left: 50%;
   bottom: 24px;
   transform: translateX(-50%);
-  z-index: 9000;
+  z-index: 90;
   width: min(560px, calc(100vw - 24px));
   display: flex;
   align-items: center;
@@ -789,20 +808,31 @@ body.exam-anti-ai .quiz-code-copy-btn {
   flex-shrink: 0;
 }
 
-.app-layout.sidebar-collapsed .sidebar-support-btn {
+.app-layout-collapsed .sidebar-support-btn {
   justify-content: center;
   padding: 9px;
 }
 
-.app-layout.sidebar-collapsed .sidebar-support-btn span {
+.app-layout-collapsed .sidebar-support-btn span {
   display: none;
 }
 
+.admin-support-reply-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px auto;
+  gap: 10px;
+  align-items: end;
+}
+
 @media (max-width: 680px) {
-  .topbar-support-btn span {
+  .button.topbar-support-btn span {
     display: none;
   }
-  .topbar-support-btn {
+  .button.topbar-support-btn {
     padding: 0 10px;
+  }
+  .admin-support-reply-grid {
+    grid-template-columns: 1fr;
+    align-items: stretch;
   }
 }

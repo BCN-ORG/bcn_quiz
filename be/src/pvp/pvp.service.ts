@@ -174,7 +174,7 @@ export class PvpService {
     if (!match) {
       throw new NotFoundException('Không tìm thấy phòng PvP với mã này.');
     }
-    if (match.player1Id === userId) {
+    if (match.player1Id === userId || match.player2Id === userId) {
       return match;
     }
     if (match.status !== PvpMatchStatus.WAITING || match.player2Id) {
@@ -183,13 +183,26 @@ export class PvpService {
       );
     }
 
-    const updated = await this.prisma.pvpMatch.update({
-      where: { id: match.id },
+    // Atomic conditional update prevents two concurrent joiners from overwriting player2Id
+    const claimed = await this.prisma.pvpMatch.updateMany({
+      where: {
+        id: match.id,
+        status: PvpMatchStatus.WAITING,
+        player2Id: null,
+      },
       data: {
         player2Id: userId,
         status: PvpMatchStatus.IN_PROGRESS,
         startedAt: new Date(),
       },
+    });
+    if (claimed.count === 0) {
+      throw new BadRequestException(
+        'Phòng PvP này đã có người khác vào trước.',
+      );
+    }
+    const updated = await this.prisma.pvpMatch.findUniqueOrThrow({
+      where: { id: match.id },
     });
 
     this.emitMatch(updated.id, {
@@ -586,6 +599,13 @@ export class PvpService {
           idempotencyKey,
           res.externalTxId,
           res.responsePayload,
+        );
+      } else if (res.status === 'FAILED') {
+        await this.coinTrackingService.recordFailed(
+          idempotencyKey,
+          res.errorMessage,
+          res.responsePayload,
+          res.errorCode,
         );
       }
       return;

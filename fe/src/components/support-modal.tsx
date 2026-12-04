@@ -51,13 +51,15 @@ const STATUS_META: Record<TicketStatus, { label: string; cls: string }> = {
 
 export function SupportModal({
   open,
+  initialTab = 'create',
   onClose,
 }: {
   open: boolean;
+  initialTab?: 'create' | 'history';
   onClose: () => void;
 }) {
   const pathname = usePathname();
-  const [tab, setTab] = useState<'create' | 'history'>('create');
+  const [tab, setTab] = useState<'create' | 'history'>(initialTab);
   const [category, setCategory] = useState<TicketCategory>('BUG');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -74,8 +76,12 @@ export function SupportModal({
         '/support/tickets/me',
       );
       setTickets(res.items || []);
-    } catch {
-      // ignore
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Không tải được lịch sử yêu cầu hỗ trợ.',
+      );
     } finally {
       setLoadingList(false);
     }
@@ -83,10 +89,11 @@ export function SupportModal({
 
   useEffect(() => {
     if (!open) return;
+    setTab(initialTab);
     setError(null);
     setSuccess(null);
     void loadMyTickets();
-  }, [open, loadMyTickets]);
+  }, [open, initialTab, loadMyTickets]);
 
   useEffect(() => {
     if (!open) return;

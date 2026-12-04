@@ -79,20 +79,12 @@ export function AdminSupport() {
         `/support/admin/tickets?${params.toString()}`,
       );
       setData(res);
-      setDraftReplies((prev) => {
-        const next = { ...prev };
-        for (const t of res.items) {
-          if (next[t.id] === undefined) next[t.id] = t.adminReply ?? '';
-        }
-        return next;
-      });
-      setDraftStatuses((prev) => {
-        const next = { ...prev };
-        for (const t of res.items) {
-          if (next[t.id] === undefined) next[t.id] = t.status;
-        }
-        return next;
-      });
+      setDraftReplies(
+        Object.fromEntries(res.items.map((t) => [t.id, t.adminReply ?? ''])),
+      );
+      setDraftStatuses(
+        Object.fromEntries(res.items.map((t) => [t.id, t.status])),
+      );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Không thể tải danh sách hỗ trợ');
     } finally {
@@ -109,9 +101,16 @@ export function AdminSupport() {
     setNotice(null);
     setError(null);
     try {
+      const replyText = (draftReplies[ticket.id] ?? '').trim();
+      const selectedStatus = draftStatuses[ticket.id] ?? ticket.status;
+      // Auto-promote OPEN -> RESOLVED when Admin sends a reply without manually changing status
+      const nextStatus =
+        selectedStatus === 'OPEN' && replyText && !ticket.adminReply
+          ? 'RESOLVED'
+          : selectedStatus;
       await request.patch(`/support/admin/tickets/${ticket.id}`, {
-        status: draftStatuses[ticket.id] ?? ticket.status,
-        adminReply: draftReplies[ticket.id] ?? '',
+        status: nextStatus,
+        adminReply: replyText,
       });
       setNotice(`Đã cập nhật & gửi thông báo cho ${ticket.userFullName}.`);
       await load();
@@ -245,18 +244,12 @@ export function AdminSupport() {
                 {t.message}
               </p>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1fr) 190px auto',
-                  gap: 10,
-                  alignItems: 'end',
-                }}
-              >
+              <div className="admin-support-reply-grid">
                 <label className="field">
                   <span>Phản hồi của Admin (sẽ thông báo trực tiếp cho học viên)</span>
                   <textarea
                     rows={2}
+                    maxLength={2000}
                     value={draftReplies[t.id] ?? ''}
                     onChange={(e) =>
                       setDraftReplies((prev) => ({ ...prev, [t.id]: e.target.value }))

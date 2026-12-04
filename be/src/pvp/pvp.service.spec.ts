@@ -27,7 +27,8 @@ describe('PvpService', () => {
           player2Id: null,
           questionIds: ['q1', 'q2', 'q3'],
         }),
-        update: jest.fn().mockResolvedValue({
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        findUniqueOrThrow: jest.fn().mockResolvedValue({
           id: 'm1',
           inviteCode: 'ABC123',
           status: PvpMatchStatus.IN_PROGRESS,
