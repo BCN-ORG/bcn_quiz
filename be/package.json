@@ -75,6 +75,7 @@
     "typescript-eslint": "^8.20.0"
   },
   "overrides": {
+    "cross-spawn": "^7.1.2",
     "deepmerge-ts": "8.0.0",
     "multer": "2.5.0",
     "mysql2": "3.24.4"
