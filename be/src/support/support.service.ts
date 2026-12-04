@@ -38,7 +38,9 @@ export class SupportService {
       throw new BadRequestException('Tiêu đề phải từ 3 đến 120 ký tự.');
     }
     if (message.length < 5 || message.length > 2000) {
-      throw new BadRequestException('Nội dung chi tiết phải từ 5 đến 2000 ký tự.');
+      throw new BadRequestException(
+        'Nội dung chi tiết phải từ 5 đến 2000 ký tự.',
+      );
     }
 
     const ticket = await this.prisma.supportTicket.create({
@@ -54,7 +56,9 @@ export class SupportService {
 
     if (this.discord) {
       const profiles = this.profilesService
-        ? await this.profilesService.resolveUsers([userId]).catch(() => new Map())
+        ? await this.profilesService
+            .resolveUsers([userId])
+            .catch(() => new Map())
         : new Map();
       const authorName =
         (profiles.get(userId) as { fullName?: string } | undefined)?.fullName ||
@@ -116,7 +120,9 @@ export class SupportService {
       this.profilesService && userIds.length > 0
         ? await this.profilesService
             .resolveUsers(userIds)
-            .catch(() => new Map<string, { fullName?: string; email?: string }>())
+            .catch(
+              () => new Map<string, { fullName?: string; email?: string }>(),
+            )
         : new Map<string, { fullName?: string; email?: string }>();
 
     return {
@@ -153,12 +159,12 @@ export class SupportService {
     }
 
     const replyText =
-      dto.adminReply !== undefined ? dto.adminReply.trim() : existing.adminReply;
+      dto.adminReply !== undefined
+        ? dto.adminReply.trim()
+        : existing.adminReply;
     const nextStatus =
       dto.status ??
-      (dto.adminReply?.trim()
-        ? SupportTicketStatus.RESOLVED
-        : existing.status);
+      (dto.adminReply?.trim() ? SupportTicketStatus.RESOLVED : existing.status);
 
     const updated = await this.prisma.supportTicket.update({
       where: { id: ticketId },

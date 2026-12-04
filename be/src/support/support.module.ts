@@ -7,7 +7,12 @@ import { SupportController } from './support.controller';
 import { SupportService } from './support.service';
 
 @Module({
-  imports: [PrismaModule, ProfilesModule, NotificationModule, DiscordWebhookModule],
+  imports: [
+    PrismaModule,
+    ProfilesModule,
+    NotificationModule,
+    DiscordWebhookModule,
+  ],
   controllers: [SupportController],
   providers: [SupportService],
   exports: [SupportService],

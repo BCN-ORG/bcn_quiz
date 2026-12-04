@@ -170,8 +170,16 @@ export class GuildService {
               where: { userId, status: GuildJoinRequestStatus.PENDING },
               select: { guildId: true, status: true },
             })
-            .catch(() => [] as Array<{ guildId: string; status: GuildJoinRequestStatus }>)
-        : Promise.resolve([] as Array<{ guildId: string; status: GuildJoinRequestStatus }>),
+            .catch(
+              () =>
+                [] as Array<{
+                  guildId: string;
+                  status: GuildJoinRequestStatus;
+                }>,
+            )
+        : Promise.resolve(
+            [] as Array<{ guildId: string; status: GuildJoinRequestStatus }>,
+          ),
     ]);
     const pendingSet = new Set(pendingRequests.map((r) => r.guildId));
     return guilds.map((g) => ({
@@ -548,7 +556,9 @@ export class GuildService {
   ) {
     const membership = await this.prisma.guildMember.findUnique({
       where: { userId: reviewerId },
-      include: { guild: { include: { _count: { select: { members: true } } } } },
+      include: {
+        guild: { include: { _count: { select: { members: true } } } },
+      },
     });
     if (
       !membership ||
@@ -607,7 +617,9 @@ export class GuildService {
           reviewedAt: new Date(),
         },
       });
-      throw new BadRequestException('Người chơi này đã gia nhập Bang hội khác.');
+      throw new BadRequestException(
+        'Người chơi này đã gia nhập Bang hội khác.',
+      );
     }
 
     await this.prisma.$transaction([
@@ -668,13 +680,17 @@ export class GuildService {
       where: { userId: targetUserId },
     });
     if (!target || target.guildId !== actor.guildId) {
-      throw new NotFoundException('Thành viên này không thuộc Bang hội của bạn.');
+      throw new NotFoundException(
+        'Thành viên này không thuộc Bang hội của bạn.',
+      );
     }
     if (target.role === GuildRole.LEADER) {
       throw new ForbiddenException('Không thể kick Chủ bang.');
     }
     if (actor.role === GuildRole.OFFICER && target.role !== GuildRole.MEMBER) {
-      throw new ForbiddenException('Phó bang chỉ có thể kick thành viên thường.');
+      throw new ForbiddenException(
+        'Phó bang chỉ có thể kick thành viên thường.',
+      );
     }
 
     await this.prisma.guildMember.delete({ where: { id: target.id } });
@@ -698,7 +714,9 @@ export class GuildService {
       where: { userId: leaderId },
     });
     if (!actor || actor.role !== GuildRole.LEADER) {
-      throw new ForbiddenException('Chỉ Chủ bang mới có quyền thay đổi cài đặt.');
+      throw new ForbiddenException(
+        'Chỉ Chủ bang mới có quyền thay đổi cài đặt.',
+      );
     }
 
     const data: Prisma.GuildUpdateInput = {};

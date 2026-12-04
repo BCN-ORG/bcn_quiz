@@ -1,5 +1,9 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { GuildJoinPolicy, GuildJoinRequestStatus, GuildRole } from '@prisma/client';
+import {
+  GuildJoinPolicy,
+  GuildJoinRequestStatus,
+  GuildRole,
+} from '@prisma/client';
 import { GUILD_CREATE_COST_COINS, GuildService } from './guild.service';
 
 describe('GuildService', () => {
@@ -22,7 +26,9 @@ describe('GuildService', () => {
       },
     };
     const mockWallet = {
-      debitPurchase: jest.fn().mockResolvedValue({ debited: true, balance: 150 }),
+      debitPurchase: jest
+        .fn()
+        .mockResolvedValue({ debited: true, balance: 150 }),
     };
     const svc = new GuildService(
       prisma as never,
@@ -41,7 +47,10 @@ describe('GuildService', () => {
     });
     expect(created.tag).toBe('BCN');
     expect(mockWallet.debitPurchase).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: 'u1', amount: GUILD_CREATE_COST_COINS }),
+      expect.objectContaining({
+        userId: 'u1',
+        amount: GUILD_CREATE_COST_COINS,
+      }),
     );
   });
 
@@ -74,7 +83,10 @@ describe('GuildService', () => {
     };
     const svc = new GuildService(prisma as never);
     const res = await svc.joinGuild('u2', 'g1', 'Cho minh vao voi');
-    expect(res).toMatchObject({ requested: true, status: GuildJoinRequestStatus.PENDING });
+    expect(res).toMatchObject({
+      requested: true,
+      status: GuildJoinRequestStatus.PENDING,
+    });
     expect(prisma.guildMember.create).not.toHaveBeenCalled();
   });
 
@@ -95,7 +107,9 @@ describe('GuildService', () => {
       },
     };
     const mockWallet = {
-      debitPurchase: jest.fn().mockResolvedValue({ debited: true, balance: 200 }),
+      debitPurchase: jest
+        .fn()
+        .mockResolvedValue({ debited: true, balance: 200 }),
     };
     const svc = new GuildService(
       prisma as never,
