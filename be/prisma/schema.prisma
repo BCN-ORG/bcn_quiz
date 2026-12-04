@@ -1293,6 +1293,7 @@ model SupportTicket {
   subject    String
   message    String
   pageUrl    String?
+  imageUrl   String?
   status     SupportTicketStatus   @default(OPEN)
   adminReply String?
   repliedBy  String?

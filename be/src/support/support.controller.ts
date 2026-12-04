@@ -24,6 +24,12 @@ import {
 export class SupportController {
   constructor(private readonly supportService: SupportService) {}
 
+  @Post('upload/signature')
+  @Throttle({ default: { ttl: 300_000, limit: 10 } })
+  createImageUploadSignature() {
+    return this.supportService.createImageUploadSignature();
+  }
+
   @Post('tickets')
   @Throttle({ default: { ttl: 300_000, limit: 5 } })
   async createTicket(

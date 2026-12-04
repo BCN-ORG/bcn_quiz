@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ProfilesService } from '../profiles/profiles.service';
 import { NotificationService } from '../notification/notification.service';
 import { DiscordWebhookService } from '../discord-webhook/discord-webhook.service';
+import { MinioService } from '../common/storage/minio.service';
 import {
   CreateSupportTicketDto,
   QuerySupportTicketsDto,
@@ -29,7 +30,37 @@ export class SupportService {
     @Optional() private readonly profilesService?: ProfilesService,
     @Optional() private readonly notificationService?: NotificationService,
     @Optional() private readonly discord?: DiscordWebhookService,
+    @Optional() private readonly minioService?: MinioService,
   ) {}
+
+  createImageUploadSignature() {
+    if (!this.minioService) {
+      throw new BadRequestException('Dịch vụ tải ảnh hiện chưa sẵn sàng.');
+    }
+    const folder = (
+      process.env.MINIO_SUPPORT_IMAGE_FOLDER ?? 'support-images'
+    ).replace(/^\/+|\/+$/g, '');
+    const timestamp = Math.floor(Date.now() / 1000);
+    return this.minioService.createUploadSignature({
+      timestamp,
+      folder,
+      includeMaxBytes: true,
+    });
+  }
+
+  private normalizeImageUrl(raw?: string): string | null {
+    const trimmed = raw?.trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        throw new BadRequestException('Đường dẫn ảnh minh chứng không hợp lệ.');
+      }
+      return parsed.toString().slice(0, 1000);
+    } catch {
+      throw new BadRequestException('Đường dẫn ảnh minh chứng không hợp lệ.');
+    }
+  }
 
   async createTicket(userId: string, dto: CreateSupportTicketDto) {
     const subject = dto.subject?.trim() || '';
@@ -43,6 +74,8 @@ export class SupportService {
       );
     }
 
+    const imageUrl = this.normalizeImageUrl(dto.imageUrl);
+
     const ticket = await this.prisma.supportTicket.create({
       data: {
         userId,
@@ -50,6 +83,7 @@ export class SupportService {
         subject,
         message,
         pageUrl: dto.pageUrl?.trim().slice(0, 300) || null,
+        imageUrl,
         status: SupportTicketStatus.OPEN,
       },
     });

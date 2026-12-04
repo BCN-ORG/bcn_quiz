@@ -3,6 +3,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { ProfilesModule } from '../profiles/profiles.module';
 import { NotificationModule } from '../notification/notification.module';
 import { DiscordWebhookModule } from '../discord-webhook/discord-webhook.module';
+import { MinioService } from '../common/storage/minio.service';
 import { SupportController } from './support.controller';
 import { SupportService } from './support.service';
 
@@ -14,7 +15,7 @@ import { SupportService } from './support.service';
     DiscordWebhookModule,
   ],
   controllers: [SupportController],
-  providers: [SupportService],
+  providers: [SupportService, MinioService],
   exports: [SupportService],
 })
 export class SupportModule {}

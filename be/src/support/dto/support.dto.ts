@@ -30,6 +30,11 @@ export class CreateSupportTicketDto {
   @IsString()
   @MaxLength(300)
   pageUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  imageUrl?: string;
 }
 
 export class UpdateSupportTicketDto {

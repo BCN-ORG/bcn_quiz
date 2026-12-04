@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  ArrowSquareOut,
   ArrowsClockwise,
   Headset,
   PaperPlaneTilt,
 } from '@phosphor-icons/react';
 import { request } from '@/lib/api';
+import { QuizImage } from '@/components/quiz-image';
 import { Empty, Loading, PaginationNav } from '@/components/ui';
 
 type TicketStatus = 'OPEN' | 'IN_PROGRESS' | 'RESOLVED' | 'CLOSED';
@@ -27,6 +29,7 @@ interface AdminTicket {
   subject: string;
   message: string;
   pageUrl: string | null;
+  imageUrl?: string | null;
   status: TicketStatus;
   adminReply: string | null;
   repliedByName: string | null;
@@ -243,6 +246,41 @@ export function AdminSupport() {
               >
                 {t.message}
               </p>
+
+              {t.imageUrl ? (
+                <div style={{ display: 'grid', gap: 6 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      fontSize: 12.5,
+                      color: 'var(--muted)',
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span>Ảnh minh chứng (bấm vào ảnh để phóng to)</span>
+                    <a
+                      href={t.imageUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        color: 'var(--accent-strong)',
+                        fontWeight: 700,
+                      }}
+                    >
+                      Mở ảnh gốc <ArrowSquareOut size={14} />
+                    </a>
+                  </div>
+                  <div style={{ maxWidth: 320 }}>
+                    <QuizImage src={t.imageUrl} alt={`Ảnh minh chứng - ${t.subject}`} />
+                  </div>
+                </div>
+              ) : null}
 
               <div className="admin-support-reply-grid">
                 <label className="field">

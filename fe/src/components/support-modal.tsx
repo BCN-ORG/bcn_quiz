@@ -1,15 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import {
   CheckCircle,
   Clock,
   Headset,
+  Image as ImageIcon,
   PaperPlaneTilt,
+  Trash,
   X,
 } from '@phosphor-icons/react';
-import { request } from '@/lib/api';
+import { request, uploadImageFile } from '@/lib/api';
+import { QuizImage } from '@/components/quiz-image';
 
 type TicketCategory =
   | 'BUG'
@@ -27,6 +30,7 @@ interface SupportTicketItem {
   subject: string;
   message: string;
   pageUrl: string | null;
+  imageUrl?: string | null;
   status: TicketStatus;
   adminReply: string | null;
   repliedAt: string | null;
@@ -63,6 +67,9 @@ export function SupportModal({
   const [category, setCategory] = useState<TicketCategory>('BUG');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -104,6 +111,49 @@ export function SupportModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!imageFile) {
+      setImagePreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(imageFile);
+    setImagePreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [imageFile]);
+
+  const handleSelectImage = (file: File | null) => {
+    if (!file) {
+      setImageFile(null);
+      return;
+    }
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+      setError('Chỉ hỗ trợ ảnh định dạng PNG, JPEG hoặc WebP.');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Ảnh minh chứng vượt quá giới hạn 5MB.');
+      return;
+    }
+    setError(null);
+    setImageFile(file);
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const items = e.clipboardData?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i += 1) {
+      const item = items[i];
+      if (item.type.startsWith('image/')) {
+        const pasted = item.getAsFile();
+        if (pasted) {
+          handleSelectImage(pasted);
+          break;
+        }
+      }
+    }
+  };
+
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -121,14 +171,22 @@ export function SupportModal({
     }
     setSubmitting(true);
     try {
+      let imageUrl: string | undefined;
+      if (imageFile) {
+        const uploaded = await uploadImageFile('/support/upload/signature', imageFile);
+        imageUrl = uploaded.secureUrl;
+      }
       await request.post('/support/tickets', {
         category,
         subject: subject.trim(),
         message: message.trim(),
         pageUrl: pathname || undefined,
+        imageUrl,
       });
       setSubject('');
       setMessage('');
+      setImageFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setSuccess('Đã gửi yêu cầu hỗ trợ thành công! Admin sẽ phản hồi sớm nhất.');
       await loadMyTickets();
       setTab('history');
@@ -214,7 +272,7 @@ export function SupportModal({
         ) : null}
 
         {tab === 'create' ? (
-          <form className="form" onSubmit={(e) => void handleSubmit(e)}>
+          <form className="form" onSubmit={(e) => void handleSubmit(e)} onPaste={handlePaste}>
             <label className="field">
               <span>Danh mục</span>
               <select
@@ -257,6 +315,65 @@ export function SupportModal({
                 Trang hiện tại sẽ tự đính kèm: <code>{pathname || '/'}</code>
               </small>
             </label>
+
+            <div className="field">
+              <span>Ảnh minh chứng (tùy chọn · PNG/JPG/WebP ≤ 5MB · hỗ trợ dán Ctrl+V)</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  disabled={submitting}
+                  onChange={(e) => handleSelectImage(e.target.files?.[0] ?? null)}
+                  style={{ display: 'none' }}
+                />
+                <button
+                  type="button"
+                  className="button secondary btn-sm"
+                  disabled={submitting}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <ImageIcon size={16} weight="duotone" />
+                  {imageFile ? 'Đổi ảnh khác' : 'Chọn ảnh chụp màn hình'}
+                </button>
+                {imageFile ? (
+                  <button
+                    type="button"
+                    className="button danger btn-sm"
+                    disabled={submitting}
+                    onClick={() => {
+                      setImageFile(null);
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    }}
+                  >
+                    <Trash size={14} weight="bold" /> Gỡ ảnh
+                  </button>
+                ) : null}
+              </div>
+              {imagePreviewUrl ? (
+                <div
+                  style={{
+                    marginTop: 6,
+                    padding: 8,
+                    borderRadius: 10,
+                    border: '1px solid var(--line)',
+                    background: 'var(--surface-2)',
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={imagePreviewUrl}
+                    alt="Xem trước ảnh minh chứng"
+                    style={{
+                      maxHeight: 160,
+                      maxWidth: '100%',
+                      borderRadius: 8,
+                      objectFit: 'contain',
+                    }}
+                  />
+                </div>
+              ) : null}
+            </div>
 
             <div className="list-actions" style={{ justifyContent: 'flex-end', marginTop: 4 }}>
               <button
@@ -318,6 +435,11 @@ export function SupportModal({
                     <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text)', whiteSpace: 'pre-wrap' }}>
                       {t.message}
                     </p>
+                    {t.imageUrl ? (
+                      <div style={{ maxWidth: 260 }}>
+                        <QuizImage src={t.imageUrl} alt="Ảnh minh chứng" />
+                      </div>
+                    ) : null}
                     {t.adminReply ? (
                       <div
                         style={{
