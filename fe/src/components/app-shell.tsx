@@ -137,6 +137,7 @@ const navGroups: NavGroup[] = [
       { href: '/admin?tab=boss', label: 'Sự kiện Boss', icon: Sword, allow: canUpdateContent },
       { href: '/admin?tab=bounties', label: 'Nhiệm vụ Freelancer', icon: Coins, allow: canUpdateContent },
       { href: '/admin?tab=coins', label: 'Giao dịch Coin', icon: Receipt, allow: canUpdateContent },
+      { href: '/admin?tab=support', label: 'Hỗ trợ / Report', icon: Headset, allow: canUpdateContent },
     ],
   },
 ];
@@ -409,6 +410,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </div>
             );
           })}
+          <button
+            type="button"
+            className="sidebar-support-btn"
+            onClick={() => {
+              setMenu(false);
+              setSupportOpen(true);
+            }}
+            title="Báo lỗi & Hỗ trợ trực tiếp"
+          >
+            <Headset size={20} weight="duotone" />
+            <span>Báo lỗi &amp; Hỗ trợ</span>
+          </button>
         </nav>
         <div className="sidebar-footer" ref={profileRef}>
           <div className="sidebar-footer-row">
@@ -534,12 +547,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {canManageContent(user) ? <Link className="button" href="/admin"><Plus /> Tạo khóa học</Link> : null}
             <button
               type="button"
-              className="icon-button"
+              className="button secondary btn-sm topbar-support-btn"
               onClick={() => setSupportOpen(true)}
               aria-label="Báo lỗi và Hỗ trợ"
               title="Báo lỗi / Hỗ trợ trực tiếp"
             >
-              <Headset />
+              <Headset size={17} weight="duotone" />
+              <span>Hỗ trợ</span>
             </button>
             <NotificationCenter />
             <button

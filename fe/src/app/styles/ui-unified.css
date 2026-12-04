@@ -750,3 +750,59 @@ body.exam-anti-ai .quiz-code-copy-btn {
   flex: 1;
   line-height: 1.45;
 }
+
+/* ==========================================================================
+   8. SIDEBAR & TOPBAR SUPPORT BUTTON
+   ========================================================================== */
+
+.sidebar-support-btn {
+  margin-top: 10px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 42%, var(--line));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+  color: var(--accent-strong);
+  font-size: 13.5px;
+  font-weight: 700;
+  text-align: left;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.14s ease;
+}
+
+.sidebar-support-btn:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.sidebar-support-btn:active {
+  transform: scale(0.98);
+}
+
+.sidebar-support-btn svg {
+  flex-shrink: 0;
+}
+
+.app-layout.sidebar-collapsed .sidebar-support-btn {
+  justify-content: center;
+  padding: 9px;
+}
+
+.app-layout.sidebar-collapsed .sidebar-support-btn span {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .topbar-support-btn span {
+    display: none;
+  }
+  .topbar-support-btn {
+    padding: 0 10px;
+  }
+}
