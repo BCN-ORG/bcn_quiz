@@ -238,10 +238,13 @@ export class PvpService {
           index: idx,
           quizId: q.id,
           question: q.question,
+          code: q.code ?? null,
+          imageUrl: q.imageUrl ?? null,
           options: q.options.map((o) => ({
             id: o.id,
             label: o.label,
             text: o.content,
+            isCode: Boolean(o.isCode),
           })),
         };
       })
@@ -325,10 +328,16 @@ export class PvpService {
     const isCorrect =
       payload.selectedAnswer.trim().toLowerCase() ===
       quiz.answer.trim().toLowerCase();
-    const safeMs = Math.max(
-      0,
-      Math.min(60_000, Number(payload.responseMs) || 5000),
-    );
+    // Server-authoritative response time: prevents client from forging responseMs = 0 for max speed bonus
+    const myPrevAnswers = match.answers
+      .filter((a) => a.userId === userId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    const refTimeMs =
+      myPrevAnswers[0]?.createdAt?.getTime() ??
+      match.startedAt?.getTime() ??
+      Date.now() - 5_000;
+    const serverElapsedMs = Math.max(400, Date.now() - refTimeMs);
+    const safeMs = Math.min(60_000, serverElapsedMs);
     const speedBonus = isCorrect
       ? Math.max(0, Math.round((15_000 - safeMs) / 300))
       : 0;

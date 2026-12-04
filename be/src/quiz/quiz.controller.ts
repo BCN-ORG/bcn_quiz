@@ -7,7 +7,9 @@ import {
   Put,
   Delete,
   Query,
+  UseGuards,
 } from '@nestjs/common';
+import { AntiBotGuard } from '../common/guards/anti-bot.guard';
 import { QuizService } from './quiz.service';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
 import { CreateQuizDto } from './dto/create-quiz.dto';
@@ -18,29 +20,29 @@ import { Permissions } from '../auth/decorators/permissions.decorator';
 import {
   CONTENT_CREATE,
   CONTENT_DELETE,
-  CONTENT_READ,
   CONTENT_UPDATE,
   CONTENT_WRITE,
 } from '../auth/quiz-permissions';
 
 @Controller('quiz')
+@UseGuards(AntiBotGuard)
 export class QuizController {
   constructor(private quizService: QuizService) {}
 
-  @Permissions(...CONTENT_READ)
+  @Permissions(...CONTENT_UPDATE)
   @Get()
   async getAllQuizzes(@Query() query: PaginationQueryDto) {
     return this.quizService.getAllQuizzes(query);
   }
 
   /** Static segment before `:id` so `/quiz/code/...` is not captured as an id. */
-  @Permissions(...CONTENT_READ)
+  @Permissions(...CONTENT_UPDATE)
   @Get('code/:code')
   async getQuizByCode(@Param('code') code: string) {
     return this.quizService.getQuizByCode(code);
   }
 
-  @Permissions(...CONTENT_READ)
+  @Permissions(...CONTENT_UPDATE)
   @Get(':id')
   async getQuizById(@Param('id') id: string) {
     return this.quizService.getQuizById(id);

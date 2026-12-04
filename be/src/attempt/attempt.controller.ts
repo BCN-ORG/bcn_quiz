@@ -8,7 +8,10 @@ import {
   Post,
   Query,
   Request,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { AntiBotGuard } from '../common/guards/anti-bot.guard';
 import type { Request as ExpressRequest } from 'express';
 import { AttemptService } from './attempt.service';
 import { SubmitAttemptDto } from './dto/submit-attempt.dto';
@@ -24,10 +27,12 @@ import {
 } from '../auth/quiz-permissions';
 
 @Controller()
+@UseGuards(AntiBotGuard)
 export class AttemptController {
   constructor(private readonly attemptService: AttemptService) {}
 
   @Permissions(...CONTENT_READ)
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
   @Post('topic/:topicId/session/start')
   @HttpCode(HttpStatus.OK)
   async startTopicSession(

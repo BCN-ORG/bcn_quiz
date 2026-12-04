@@ -219,6 +219,11 @@ export default function BossPage() {
         setCombo(data.activeSession.combo);
         setMaxCombo(data.activeSession.maxCombo);
         setSessionRemaining(data.activeSession.sessionRemainingSeconds);
+      } else if (data.activeSession) {
+        setIsPlaying(false);
+        setCurrentQuestion(null);
+        setSessionScore(data.activeSession.score);
+        setSessionRemaining(data.activeSession.sessionRemainingSeconds);
       } else {
         setIsPlaying(false);
       }
@@ -595,6 +600,11 @@ export default function BossPage() {
         setSessionRemaining(res.sessionRemainingSeconds);
         setIsPlaying(true);
         setResultModal(null);
+      } else {
+        setError(
+          "Phiên đấu trước đang tạm dừng. Vui lòng bấm Kết thúc lượt cũ để bắt đầu lượt mới.",
+        );
+        void fetchOverview();
       }
     } catch (err: unknown) {
       const msg =
@@ -1203,15 +1213,72 @@ export default function BossPage() {
               Chơi lại không giới hạn số lần, chỉ lưu điểm cao nhất tuần của bạn để tích lũy Mở Rương Thưởng toàn Ban.
             </p>
 
-            <button
-              type="button"
-              className="boss-btn-primary"
-              onClick={() => void handleStartSession()}
-              style={{ padding: "14px 36px", fontSize: 17, marginTop: 4 }}
-            >
-              <Sword size={22} weight="fill" />
-              <span>VÀO THAM CHIẾN NGAY (5 PHÚT)</span>
-            </button>
+            {overview.activeSession ? (
+              <div
+                role="status"
+                style={{
+                  width: "100%",
+                  maxWidth: 520,
+                  padding: "14px 16px",
+                  borderRadius: 12,
+                  border: "1px solid rgba(251, 191, 36, 0.45)",
+                  background: "rgba(251, 191, 36, 0.1)",
+                  display: "grid",
+                  gap: 10,
+                  textAlign: "left",
+                }}
+              >
+                <div style={{ fontSize: 13.5, lineHeight: 1.5, color: "#fef3c7" }}>
+                  <b>Bạn đang có lượt đánh Boss dở dang</b> (Điểm hiện tại:{" "}
+                  <b>{overview.activeSession.score} ST</b> · Thời gian còn lại:{" "}
+                  <b>
+                    {(() => {
+                      const s = Math.max(
+                        0,
+                        sessionRemaining ||
+                          overview.activeSession.sessionRemainingSeconds,
+                      );
+                      const m = Math.floor(s / 60);
+                      const r = s % 60;
+                      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+                    })()}
+                  </b>
+                  ). Bạn có thể vào tiếp tục ngay hoặc kết thúc lượt cũ để bắt đầu lại từ đầu.
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+                  <button
+                    type="button"
+                    className="boss-btn-primary"
+                    disabled={submitting}
+                    onClick={() => void handleStartSession()}
+                    style={{ padding: "11px 22px", fontSize: 15, flex: "1 1 200px" }}
+                  >
+                    <Sword size={18} weight="fill" />
+                    <span>TIẾP TỤC LƯỢT ĐÁNH</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    disabled={submitting}
+                    onClick={() => void handleAbandonSession()}
+                    style={{ flex: "1 1 180px" }}
+                  >
+                    Kết thúc lượt cũ &amp; đánh lại
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="boss-btn-primary"
+                disabled={submitting}
+                onClick={() => void handleStartSession()}
+                style={{ padding: "14px 36px", fontSize: 17, marginTop: 4 }}
+              >
+                <Sword size={22} weight="fill" />
+                <span>VÀO THAM CHIẾN NGAY (5 PHÚT)</span>
+              </button>
+            )}
 
             <details className="boss-rules">
               <summary>Luật chơi &amp; Thưởng XP</summary>

@@ -359,6 +359,7 @@ export class BossService {
       ) {
         // Resume existing active session
         let currentQuestion: BossQuestionDto | null = null;
+        let currentQuestionNumber = existing.currentQuestionNumber;
         if (existing.currentQuestionId && existing.currentQuestionExpiresAt) {
           const quiz = await this.prisma.quiz.findUnique({
             where: { id: existing.currentQuestionId },
@@ -374,6 +375,42 @@ export class BossService {
           }
         }
 
+        // If user closed/reloaded tab during wrong-answer pause (currentQuestionId === null)
+        // or the previous quiz was deleted, issue the next question immediately so resume never deadlocks.
+        if (!currentQuestion) {
+          const usedIds = Array.isArray(existing.usedQuestionIds)
+            ? existing.usedQuestionIds.filter(
+                (x): x is string => typeof x === 'string',
+              )
+            : [];
+          const nextQuiz = await this.getRandomQuiz(usedIds);
+          if (nextQuiz) {
+            currentQuestionNumber = existing.currentQuestionNumber + 1;
+            const nextExpiresAt = new Date(
+              Math.min(
+                now.getTime() + BOSS_QUESTION_TIME_LIMIT_SECONDS * 1000,
+                existing.expiresAt.getTime(),
+              ),
+            );
+            await this.prisma.bossBattleSession.update({
+              where: { id: existing.id },
+              data: {
+                currentQuestionId: nextQuiz.id,
+                currentQuestionNumber,
+                currentQuestionStartedAt: now,
+                currentQuestionExpiresAt: nextExpiresAt,
+                usedQuestionIds: [...usedIds, nextQuiz.id],
+              },
+            });
+            currentQuestion = this.mapQuizToQuestionDto(
+              nextQuiz,
+              currentQuestionNumber,
+              nextExpiresAt,
+              existing.expiresAt,
+            );
+          }
+        }
+
         const remainingSec = Math.ceil(
           Math.max(0, existing.expiresAt.getTime() - now.getTime()) / 1000,
         );
@@ -383,7 +420,7 @@ export class BossService {
           score: existing.score,
           combo: existing.combo,
           maxCombo: existing.maxCombo,
-          currentQuestionNumber: existing.currentQuestionNumber,
+          currentQuestionNumber,
           sessionExpiresAt: existing.expiresAt.toISOString(),
           sessionRemainingSeconds: remainingSec,
           question: currentQuestion,
@@ -941,7 +978,7 @@ export class BossService {
     },
     now: Date,
   ): number {
-    if (!session.currentQuestionId || !session.currentQuestionExpiresAt) {
+    if (!session.currentQuestionExpiresAt) {
       return 0;
     }
     const lateMs = now.getTime() - session.currentQuestionExpiresAt.getTime();

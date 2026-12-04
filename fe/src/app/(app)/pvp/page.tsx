@@ -16,6 +16,8 @@ import {
 } from '@phosphor-icons/react';
 import { apiUrl, request } from '@/lib/api';
 import { Loading } from '@/components/ui';
+import { CodeBlock, FormattedText } from '@/components/code-block';
+import { QuizImage } from '@/components/quiz-image';
 import { playChestSfx, triggerCelebrationBurst } from '@/lib/sound-effects';
 
 interface PvpRating {
@@ -48,7 +50,9 @@ interface PvpMatchDetail {
     index: number;
     quizId: string;
     question: string;
-    options: Array<{ id: string; label: string; text: string }>;
+    code?: string | null;
+    imageUrl?: string | null;
+    options: Array<{ id: string; label: string; text: string; isCode?: boolean }>;
   }>;
 }
 
@@ -401,8 +405,14 @@ export default function PvpPage() {
                 </span>
               </div>
               <h3 style={{ margin: 0, fontSize: 17, lineHeight: 1.45 }}>
-                {activeQuestion.question}
+                <FormattedText text={activeQuestion.question} />
               </h3>
+              {activeQuestion.code ? (
+                <CodeBlock code={activeQuestion.code} />
+              ) : null}
+              {activeQuestion.imageUrl ? (
+                <QuizImage src={activeQuestion.imageUrl} alt="Ảnh minh họa câu hỏi" />
+              ) : null}
               <div className="arena-options-grid">
                 {activeQuestion.options.map((opt) => (
                   <button
@@ -415,7 +425,13 @@ export default function PvpPage() {
                     }
                   >
                     <span className="arena-option-key">{opt.label}</span>
-                    <span>{opt.text}</span>
+                    <span>
+                      {opt.isCode ? (
+                        <code className="quiz-inline-code">{opt.text}</code>
+                      ) : (
+                        <FormattedText text={opt.text} />
+                      )}
+                    </span>
                   </button>
                 ))}
               </div>

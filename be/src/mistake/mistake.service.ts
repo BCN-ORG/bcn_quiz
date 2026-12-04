@@ -132,10 +132,13 @@ export class MistakeService {
             wrongCount: item.wrongCount,
             consecutiveCorrect: item.consecutiveCorrect,
             question: quiz.question,
+            code: quiz.code ?? null,
+            imageUrl: quiz.imageUrl ?? null,
             options: quiz.options.map((o) => ({
               id: o.id,
               label: o.label,
               text: o.content,
+              isCode: Boolean(o.isCode),
             })),
           };
         })

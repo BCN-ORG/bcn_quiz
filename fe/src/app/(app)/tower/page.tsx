@@ -900,6 +900,16 @@ export default function TowerPage() {
                         Câu hỏi vừa làm
                       </strong>
                       <span><FormattedText text={relevantQuestion.question} /></span>
+                      {relevantQuestion.code ? (
+                        <div style={{ marginTop: 8 }}>
+                          <CodeBlock code={relevantQuestion.code} />
+                        </div>
+                      ) : null}
+                      {relevantQuestion.imageUrl ? (
+                        <div style={{ marginTop: 8 }}>
+                          <QuizImage src={relevantQuestion.imageUrl} alt="Ảnh minh họa câu hỏi" />
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
 

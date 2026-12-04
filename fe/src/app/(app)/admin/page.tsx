@@ -17,6 +17,7 @@ import {
   FloppyDisk,
   Folders,
   Gift,
+  Headset,
   MagnifyingGlass,
   Plus,
   Receipt,
@@ -52,6 +53,7 @@ import { AdminSeasonPass } from '@/components/admin-season-pass';
 import { AdminPvp } from '@/components/admin-pvp';
 import { AdminGuilds } from '@/components/admin-guilds';
 import { AdminArenaOps } from '@/components/admin-arena-ops';
+import { AdminSupport } from '@/components/admin-support';
 import {
   canCreateContent,
   canDeleteContent,
@@ -74,7 +76,8 @@ type Tab =
   | 'season-pass'
   | 'pvp'
   | 'guilds'
-  | 'arena-ops';
+  | 'arena-ops'
+  | 'support';
 
 const TAB_KEYS: readonly Tab[] = [
   'courses',
@@ -91,6 +94,7 @@ const TAB_KEYS: readonly Tab[] = [
   'pvp',
   'guilds',
   'arena-ops',
+  'support',
 ];
 
 interface ModuleConfig {
@@ -217,6 +221,13 @@ const ADMIN_CATEGORIES: CategoryConfig[] = [
         label: 'Vận hành Arena',
         description: 'Nhiệm vụ, Rương Bí Ẩn, cấp vật phẩm & Câu sai SRS',
         icon: Gift,
+        requiresUpdate: true,
+      },
+      {
+        id: 'support',
+        label: 'Hỗ trợ / Report',
+        description: 'Tiếp nhận báo lỗi, câu hỏi và phản hồi trực tiếp học viên',
+        icon: Headset,
         requiresUpdate: true,
       },
     ],
@@ -687,7 +698,18 @@ function AdminStudioContent() {
     setSaving(true); setError(''); setNotice('');
     const form = new FormData(event.currentTarget);
     const topicId = String(form.get('topicId'));
-    const options = ['A', 'B', 'C', 'D'].map((label) => ({ label, content: String(form.get(`option${label}`)), isCode: false }));
+    const existingIsCode = Boolean(
+      editingQuiz?.options
+        ? Array.isArray(editingQuiz.options)
+          ? editingQuiz.options.some((o) => o.isCode)
+          : editingQuiz.options.is_code
+        : false,
+    );
+    const options = ['A', 'B', 'C', 'D'].map((label) => ({
+      label,
+      content: String(form.get(`option${label}`)),
+      isCode: existingIsCode,
+    }));
     const body: Record<string, unknown> = {
       topicId,
       question: String(form.get('question')),
@@ -940,6 +962,7 @@ function AdminStudioContent() {
       {tab === 'pvp' && allowUpdate ? <AdminPvp canDelete={allowDelete} /> : null}
       {tab === 'guilds' && allowUpdate ? <AdminGuilds canDelete={allowDelete} /> : null}
       {tab === 'arena-ops' && allowUpdate ? <AdminArenaOps /> : null}
+      {tab === 'support' && allowUpdate ? <AdminSupport /> : null}
       {error ? <p className="form-error" style={{ marginTop: 16 }} role="alert">{error}</p> : null}
       {notice ? <p className="form-success" style={{ marginTop: 16 }} role="status">{notice}</p> : null}
 

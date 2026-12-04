@@ -34,6 +34,7 @@ import { SeasonPassModule } from './season-pass/season-pass.module';
 import { DiscordWebhookModule } from './discord-webhook/discord-webhook.module';
 import { GuildModule } from './guild/guild.module';
 import { PvpModule } from './pvp/pvp.module';
+import { SupportModule } from './support/support.module';
 
 /** Env value only when it is a finite number above 0 (a blank `KEY=` would otherwise become 0 = block everything). */
 function positiveNumber(raw: unknown, fallback: number): number {
@@ -98,6 +99,7 @@ function positiveNumber(raw: unknown, fallback: number): number {
     DiscordWebhookModule,
     GuildModule,
     PvpModule,
+    SupportModule,
   ],
   controllers: [AppController],
   providers: [

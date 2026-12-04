@@ -26,8 +26,8 @@ export class GuildController {
 
   @Permissions(...CONTENT_READ)
   @Get()
-  async listGuilds() {
-    return this.guildService.listGuilds();
+  async listGuilds(@Request() req: ExpressRequest) {
+    return this.guildService.listGuilds(this.extractUserId(req));
   }
 
   @Permissions(...CONTENT_READ)
@@ -46,20 +46,92 @@ export class GuildController {
   @Post()
   async createGuild(
     @Request() req: ExpressRequest,
-    @Body() body: { name?: string; tag?: string; description?: string },
+    @Body()
+    body: {
+      name?: string;
+      tag?: string;
+      description?: string;
+      joinPolicy?: 'OPEN' | 'APPROVAL';
+      idempotencyKey?: string;
+    },
   ) {
     return this.guildService.createGuild(this.extractUserId(req), {
       name: body?.name ?? '',
       tag: body?.tag ?? '',
       description: body?.description,
+      joinPolicy: body?.joinPolicy,
+      idempotencyKey: body?.idempotencyKey,
     });
   }
 
   @Permissions(...CONTENT_READ)
   @Post(':id/join')
   @HttpCode(HttpStatus.OK)
-  async joinGuild(@Request() req: ExpressRequest, @Param('id') id: string) {
-    return this.guildService.joinGuild(this.extractUserId(req), id);
+  async joinGuild(
+    @Request() req: ExpressRequest,
+    @Param('id') id: string,
+    @Body() body?: { message?: string },
+  ) {
+    return this.guildService.joinGuild(
+      this.extractUserId(req),
+      id,
+      body?.message,
+    );
+  }
+
+  @Permissions(...CONTENT_READ)
+  @Get('me/requests')
+  async listMyGuildRequests(@Request() req: ExpressRequest) {
+    return this.guildService.listMyGuildRequests(this.extractUserId(req));
+  }
+
+  @Permissions(...CONTENT_READ)
+  @Post('me/requests/:requestId/review')
+  @HttpCode(HttpStatus.OK)
+  async reviewJoinRequest(
+    @Request() req: ExpressRequest,
+    @Param('requestId') requestId: string,
+    @Body() body: { decision?: 'APPROVED' | 'REJECTED' },
+  ) {
+    return this.guildService.reviewJoinRequest(
+      this.extractUserId(req),
+      requestId,
+      body?.decision === 'APPROVED' ? 'APPROVED' : 'REJECTED',
+    );
+  }
+
+  @Permissions(...CONTENT_READ)
+  @Delete('me/members/:userId')
+  async kickMember(
+    @Request() req: ExpressRequest,
+    @Param('userId') targetUserId: string,
+  ) {
+    return this.guildService.kickMember(this.extractUserId(req), targetUserId);
+  }
+
+  @Permissions(...CONTENT_READ)
+  @Patch('me/settings')
+  async updateMyGuildSettings(
+    @Request() req: ExpressRequest,
+    @Body() body: { joinPolicy?: 'OPEN' | 'APPROVAL'; description?: string },
+  ) {
+    return this.guildService.updateMyGuildSettings(
+      this.extractUserId(req),
+      body ?? {},
+    );
+  }
+
+  @Permissions(...CONTENT_READ)
+  @Post('me/upgrade')
+  @HttpCode(HttpStatus.OK)
+  async upgradeMyGuildCapacity(
+    @Request() req: ExpressRequest,
+    @Body() body?: { idempotencyKey?: string },
+  ) {
+    return this.guildService.upgradeMyGuildCapacity(
+      this.extractUserId(req),
+      body?.idempotencyKey,
+    );
   }
 
   @Permissions(...CONTENT_READ)

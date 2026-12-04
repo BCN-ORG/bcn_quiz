@@ -685,6 +685,7 @@ export class AttemptService {
       quiz_id: string;
       quiz_code: string;
       quiz_question: string;
+      quiz_code_snippet: string | null;
       quiz_image_url: string | null;
       topic_id: string;
       topic_name: string;
@@ -716,6 +717,7 @@ export class AttemptService {
         q.id AS quiz_id,
         q."quizCode" AS quiz_code,
         q.question AS quiz_question,
+        q.code AS quiz_code_snippet,
         q."imageUrl" AS quiz_image_url,
         t.id AS topic_id,
         t.name AS topic_name,
@@ -752,6 +754,7 @@ export class AttemptService {
           id: row.quiz_id,
           quizCode: row.quiz_code,
           question: row.quiz_question,
+          code: row.quiz_code_snippet,
           imageUrl: row.quiz_image_url,
         },
         topic: {
@@ -782,6 +785,7 @@ export class AttemptService {
             id: true,
             quizCode: true,
             question: true,
+            code: true,
             imageUrl: true,
             answer: true,
             explanation: true,
@@ -1219,6 +1223,7 @@ export class AttemptService {
             id: true,
             quizCode: true,
             question: true,
+            code: true,
             imageUrl: true,
             answer: true,
           },

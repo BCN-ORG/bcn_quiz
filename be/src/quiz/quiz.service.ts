@@ -184,7 +184,10 @@ function normalizeQuizInput(data: QuizInputPayload): NormalizedQuizInput {
           ? data.quizCode.trim()
           : undefined,
       question: data.content.text,
-      code: data.content.has_code ? data.content.code : null,
+      code:
+        typeof data.content.code === 'string' && data.content.code.trim()
+          ? data.content.code
+          : null,
       explanation: data.explanation ?? null,
       answer: data.answer,
       topicId: data.topicId,

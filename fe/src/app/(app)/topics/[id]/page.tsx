@@ -26,9 +26,10 @@ async function loadTopicQuizzes(topicId: string, sessionId?: string): Promise<Qu
 
 function weightLabel(value: number) { return Number(value.toFixed(2)).toLocaleString('vi-VN', { maximumFractionDigits: 2 }); }
 
-function optionsOf(quiz: Quiz): Array<[string, string, string]> {
-  if (Array.isArray(quiz.options)) return quiz.options.map((option) => [option.id ?? option.label, option.label, option.content]);
-  return Object.entries(quiz.options.data || {}).map(([label, content]) => [label, label, content]);
+function optionsOf(quiz: Quiz): Array<[string, string, string, boolean]> {
+  if (Array.isArray(quiz.options)) return quiz.options.map((option) => [option.id ?? option.label, option.label, option.content, Boolean(option.isCode)]);
+  const isCode = Boolean(quiz.options.is_code);
+  return Object.entries(quiz.options.data || {}).map(([label, content]) => [label, label, content, isCode]);
 }
 
 function TopicQuizPage() {
@@ -371,7 +372,7 @@ function TopicQuizPage() {
           <h2 id="question-text"><FormattedText text={content.text} /></h2>
           {content.code ? <CodeBlock code={content.code} /> : null}
           {content.image ? <QuizImage src={content.image} alt="Minh họa cho câu hỏi" /> : null}
-          <div className="answer-list" role="radiogroup" aria-labelledby="question-text">{optionsOf(quiz).map(([optionId, label, text], index, options) => {
+          <div className="answer-list" role="radiogroup" aria-labelledby="question-text">{optionsOf(quiz).map(([optionId, label, text, isCode], index, options) => {
             const selected = answers[quiz.id] === label;
             const tabbable = selected || (!answers[quiz.id] && index === 0);
             const onArrow = (event: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -395,7 +396,9 @@ function TopicQuizPage() {
                 onClick={() => choose(optionId, label)}
               >
                 <span>{label}</span>
-                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}><FormattedText text={text} /></span>
+                <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                  {isCode ? <code className="quiz-inline-code">{text}</code> : <FormattedText text={text} />}
+                </span>
                 {selected ? <Check weight="bold" aria-hidden="true" /> : <span />}
               </button>
             );

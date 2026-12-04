@@ -38,3 +38,12 @@ export function canReadResults(user: User | null | undefined) {
 export function canManageContent(user: User | null | undefined) {
   return canCreateContent(user) || canUpdateContent(user) || canDeleteContent(user);
 }
+
+/** True only for platform ADMIN or QUIZ app 'admin' role (exempt from Anti-DevTools / F12 guard). */
+export function isAdminUser(user: User | null | undefined): boolean {
+  if (!user) return false;
+  if (typeof user.role === 'string' && user.role.toUpperCase() === 'ADMIN') {
+    return true;
+  }
+  return (user.roles ?? []).some((r) => r.toLowerCase() === 'admin');
+}

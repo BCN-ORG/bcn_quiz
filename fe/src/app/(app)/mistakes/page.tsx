@@ -13,6 +13,8 @@ import {
 } from '@phosphor-icons/react';
 import { request } from '@/lib/api';
 import { Empty, Loading } from '@/components/ui';
+import { CodeBlock, FormattedText } from '@/components/code-block';
+import { QuizImage } from '@/components/quiz-image';
 import { playChestSfx, triggerCelebrationBurst } from '@/lib/sound-effects';
 
 interface MistakeSummary {
@@ -29,7 +31,9 @@ interface PracticeItem {
   wrongCount: number;
   consecutiveCorrect: number;
   question: string;
-  options: Array<{ id: string; label: string; text: string }>;
+  code?: string | null;
+  imageUrl?: string | null;
+  options: Array<{ id: string; label: string; text: string; isCode?: boolean }>;
 }
 
 interface ReviewResult {
@@ -245,8 +249,12 @@ export default function MistakesPage() {
                 </div>
 
                 <h3 style={{ margin: 0, fontSize: 16, lineHeight: 1.5 }}>
-                  {item.question}
+                  <FormattedText text={item.question} />
                 </h3>
+                {item.code ? <CodeBlock code={item.code} /> : null}
+                {item.imageUrl ? (
+                  <QuizImage src={item.imageUrl} alt="Ảnh minh họa câu hỏi" />
+                ) : null}
 
                 <div className="arena-options-grid">
                   {item.options.map((opt) => {
@@ -265,7 +273,13 @@ export default function MistakesPage() {
                         }
                       >
                         <span className="arena-option-key">{opt.label}</span>
-                        <span>{opt.text}</span>
+                        <span>
+                          {opt.isCode ? (
+                            <code className="quiz-inline-code">{opt.text}</code>
+                          ) : (
+                            <FormattedText text={opt.text} />
+                          )}
+                        </span>
                       </button>
                     );
                   })}
@@ -296,7 +310,7 @@ export default function MistakesPage() {
                     </div>
                     {resItem.explanation ? (
                       <p style={{ margin: 0, fontSize: 13, fontWeight: 500, opacity: 0.92 }}>
-                        {resItem.explanation}
+                        <FormattedText text={resItem.explanation} />
                       </p>
                     ) : null}
                   </div>

@@ -10,7 +10,9 @@ import {
   Post,
   Query,
   Request,
+  UseGuards,
 } from '@nestjs/common';
+import { AntiBotGuard } from '../common/guards/anti-bot.guard';
 import type { Request as ExpressRequest } from 'express';
 import { Permissions } from '../auth/decorators/permissions.decorator';
 import {
@@ -29,6 +31,7 @@ import {
 } from './dto/boss.dto';
 
 @Controller('boss')
+@UseGuards(AntiBotGuard)
 export class BossController {
   constructor(
     private readonly bossService: BossService,

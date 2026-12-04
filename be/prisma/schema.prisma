@@ -387,6 +387,11 @@ enum NotificationType {
   BOUNTY_APPROVED
   BOUNTY_REJECTED
   BOUNTY_CLAIMED
+  SUPPORT_TICKET_REPLIED
+  GUILD_JOIN_REQUEST
+  GUILD_JOIN_APPROVED
+  GUILD_JOIN_REJECTED
+  GUILD_KICKED
 }
 
 model Notification {
@@ -1139,6 +1144,33 @@ enum GuildRole {
   MEMBER
 }
 
+enum GuildJoinPolicy {
+  OPEN
+  APPROVAL
+}
+
+enum GuildJoinRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SupportTicketCategory {
+  BUG
+  QUIZ_ERROR
+  COIN_ISSUE
+  GUILD
+  ACCOUNT
+  OTHER
+}
+
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
 model PvpMatch {
   id           String           @id @default(cuid())
   topicId      String
@@ -1194,18 +1226,38 @@ model PvpUserRating {
 }
 
 model Guild {
-  id          String                  @id @default(cuid())
-  name        String                  @unique
-  tag         String                  @unique
-  description String                  @default("")
-  leaderId    String
-  maxMembers  Int                     @default(10)
-  createdAt   DateTime                @default(now())
-  updatedAt   DateTime                @updatedAt
-  members     GuildMember[]
-  bossStats   GuildBossContribution[]
+  id           String                  @id @default(cuid())
+  name         String                  @unique
+  tag          String                  @unique
+  description  String                  @default("")
+  leaderId     String
+  maxMembers   Int                     @default(10)
+  joinPolicy   GuildJoinPolicy         @default(APPROVAL)
+  createdAt    DateTime                @default(now())
+  updatedAt    DateTime                @updatedAt
+  members      GuildMember[]
+  bossStats    GuildBossContribution[]
+  joinRequests GuildJoinRequest[]
 
   @@map("guilds")
+}
+
+model GuildJoinRequest {
+  id         String                 @id @default(cuid())
+  guildId    String
+  userId     String
+  message    String                 @default("")
+  status     GuildJoinRequestStatus @default(PENDING)
+  reviewedBy String?
+  reviewedAt DateTime?
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
+  guild      Guild                  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@index([guildId, status, createdAt])
+  @@index([userId, status])
+  @@map("guild_join_requests")
 }
 
 model GuildMember {
@@ -1232,6 +1284,25 @@ model GuildBossContribution {
   @@unique([seasonId, guildId])
   @@index([seasonId, totalDamage])
   @@map("guild_boss_contributions")
+}
+
+model SupportTicket {
+  id         String                @id @default(cuid())
+  userId     String
+  category   SupportTicketCategory @default(BUG)
+  subject    String
+  message    String
+  pageUrl    String?
+  status     SupportTicketStatus   @default(OPEN)
+  adminReply String?
+  repliedBy  String?
+  repliedAt  DateTime?
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("support_tickets")
 }
 
 

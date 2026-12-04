@@ -10,9 +10,12 @@ describe('QuizController permissions', () => {
     'getQuizById',
   ] as const;
 
-  it.each(readMethods)('%s requires quiz.question.read', (method) => {
-    expect(
-      Reflect.getMetadata(PERMISSIONS_KEY, QuizController.prototype[method]),
-    ).toEqual([QuizPermission.QuestionRead]);
-  });
+  it.each(readMethods)(
+    '%s requires quiz.question.update (anti-scrape)',
+    (method) => {
+      expect(
+        Reflect.getMetadata(PERMISSIONS_KEY, QuizController.prototype[method]),
+      ).toEqual([QuizPermission.QuestionUpdate]);
+    },
+  );
 });

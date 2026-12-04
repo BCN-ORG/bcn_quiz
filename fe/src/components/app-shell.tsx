@@ -18,6 +18,7 @@ import {
   Gauge,
   ClockCounterClockwise,
   GraduationCap,
+  Headset,
   SignOut,
   SpeakerHigh,
   SpeakerSlash,
@@ -51,6 +52,8 @@ import { RankBadge } from './leaderboard-table';
 import { CertStatus } from './certificate-status';
 import { Empty, Loading } from './ui';
 import { NotificationCenter } from './notification-center';
+import { SupportModal } from './support-modal';
+import { ExamSecurityGuard } from './exam-security-guard';
 import { useDashboardSummary } from '@/lib/dashboard-queries';
 import {
   getCharacterProgression,
@@ -210,6 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(SFX_EVENT, syncMute);
   }, []);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [certs, setCerts] = useState<MyCertificateRequest[] | null>(null);
   const [weeklyRank, setWeeklyRank] = useState<number | null>(null);
   const [certsError, setCertsError] = useState(false);
@@ -528,6 +532,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="topbar-actions">
             {/* Nút tắt sang trang Quản trị, chỉ hiện với tài khoản quản trị (kịch bản Figma 05/11/2026) */}
             {canManageContent(user) ? <Link className="button" href="/admin"><Plus /> Tạo khóa học</Link> : null}
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => setSupportOpen(true)}
+              aria-label="Báo lỗi và Hỗ trợ"
+              title="Báo lỗi / Hỗ trợ trực tiếp"
+            >
+              <Headset />
+            </button>
             <NotificationCenter />
             <button
               className="icon-button"
@@ -560,6 +573,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
         ))}
       </nav>
+      <SupportModal open={supportOpen} onClose={() => setSupportOpen(false)} />
+      <ExamSecurityGuard />
     </div>
   );
 }

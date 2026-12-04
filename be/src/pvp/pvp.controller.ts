@@ -10,7 +10,10 @@ import {
   Query,
   Request,
   Sse,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { AntiBotGuard } from '../common/guards/anti-bot.guard';
 import type { Request as ExpressRequest } from 'express';
 import { Permissions } from '../auth/decorators/permissions.decorator';
 import {
@@ -21,6 +24,7 @@ import {
 import { PvpService } from './pvp.service';
 
 @Controller('pvp')
+@UseGuards(AntiBotGuard)
 export class PvpController {
   constructor(private readonly pvpService: PvpService) {}
 
@@ -37,6 +41,7 @@ export class PvpController {
   }
 
   @Permissions(...CONTENT_READ)
+  @Throttle({ default: { ttl: 60_000, limit: 15 } })
   @Post('matches/create')
   async createMatch(
     @Request() req: ExpressRequest,
