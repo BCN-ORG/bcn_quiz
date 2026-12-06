@@ -124,9 +124,17 @@ export default function GuildsPage() {
     void load();
   }, [load]);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const [createConfirm, setCreateConfirm] = useState(false);
+
+  const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    setCreateConfirm(true);
+  };
+
+  const handleConfirmCreate = async () => {
+    if (busy) return;
+    setCreateConfirm(false);
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -744,6 +752,16 @@ export default function GuildsPage() {
         )}
       </section>
       </div>
+
+      <ConfirmDialog
+        open={createConfirm}
+        title="Xác nhận thành lập Bang hội"
+        message={`Thành lập Bang hội [${tag.trim().toUpperCase() || 'TAG'}] ${name.trim() || ''} với phí khởi tạo 100 Coin (giới hạn ban đầu 10 thành viên)?`}
+        confirmLabel="Thanh toán 100 Coin"
+        busy={busy}
+        onConfirm={() => void handleConfirmCreate()}
+        onCancel={() => setCreateConfirm(false)}
+      />
 
       <ConfirmDialog
         open={Boolean(kickTarget)}

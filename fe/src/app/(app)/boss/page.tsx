@@ -1133,7 +1133,12 @@ export default function BossPage() {
               </div>
               <p className="boss-wrong-feedback-text">
                 Đáp án đúng là <b>{wrongFeedback.correctAnswer}</b>
-                {wrongFeedback.content ? `: ${wrongFeedback.content}` : ""}
+                {wrongFeedback.content ? (
+                  <>
+                    {": "}
+                    <FormattedText text={wrongFeedback.content} />
+                  </>
+                ) : null}
               </p>
               {wrongFeedback.explanation && (
                 <p

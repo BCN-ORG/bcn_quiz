@@ -21,12 +21,19 @@ export class HttpExceptionEnvelopeFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
+    const prismaMapped = this.mapPrismaError(exception);
     const status =
       exception instanceof HttpException
         ? exception.getStatus()
-        : HttpStatus.INTERNAL_SERVER_ERROR;
+        : (prismaMapped?.status ?? HttpStatus.INTERNAL_SERVER_ERROR);
 
-    const { message, error, details } = this.normalize(exception, status);
+    const { message, error, details } = prismaMapped
+      ? {
+          message: prismaMapped.message,
+          error: String(HttpStatus[status] ?? 'Error'),
+          details: undefined,
+        }
+      : this.normalize(exception, status);
 
     if (status >= 500) {
       this.logger.error(
@@ -89,5 +96,32 @@ export class HttpExceptionEnvelopeFilter implements ExceptionFilter {
     }
 
     return { message: exception.message, error: String(fallbackError) };
+  }
+
+  private mapPrismaError(
+    exception: unknown,
+  ): { status: number; message: string } | null {
+    if (!exception || typeof exception !== 'object') return null;
+    const err = exception as { name?: unknown; code?: unknown };
+    if (err.name !== 'PrismaClientKnownRequestError') return null;
+    if (err.code === 'P2002') {
+      return {
+        status: HttpStatus.CONFLICT,
+        message: 'Dữ liệu đã tồn tại hoặc đang bị trùng lặp.',
+      };
+    }
+    if (err.code === 'P2025') {
+      return {
+        status: HttpStatus.NOT_FOUND,
+        message: 'Không tìm thấy bản ghi yêu cầu.',
+      };
+    }
+    if (err.code === 'P2003') {
+      return {
+        status: HttpStatus.BAD_REQUEST,
+        message: 'Dữ liệu liên kết không hợp lệ.',
+      };
+    }
+    return null;
   }
 }

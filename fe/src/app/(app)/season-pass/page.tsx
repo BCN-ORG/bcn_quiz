@@ -10,7 +10,7 @@ import {
   Sparkle,
 } from '@phosphor-icons/react';
 import { request } from '@/lib/api';
-import { ErrorState, Loading } from '@/components/ui';
+import { ConfirmDialog, ErrorState, Loading } from '@/components/ui';
 import { playChestSfx, triggerCelebrationBurst } from '@/lib/sound-effects';
 
 interface SeasonReward {
@@ -52,6 +52,7 @@ export default function SeasonPassPage() {
   const [filter, setFilter] = useState<'all' | 'claimable'>('all');
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [confirmUpgrade, setConfirmUpgrade] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,15 +75,16 @@ export default function SeasonPassPage() {
     void load();
   }, [load]);
 
-  const handleUpgrade = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleUpgrade = async () => {
     if (busy) return;
+    setConfirmUpgrade(false);
     setBusy('upgrade');
     setError(null);
     setMessage(null);
     try {
       await request.post('/season-pass/upgrade-premium', {});
       playChestSfx();
-      triggerCelebrationBurst(e.clientX, e.clientY);
+      triggerCelebrationBurst(window.innerWidth / 2, window.innerHeight / 3);
       setMessage('Đã mở khóa Season Pass Premium thành công!');
       await load();
     } catch (err) {
@@ -221,7 +223,7 @@ export default function SeasonPassPage() {
               type="button"
               className="rpg-evo-buy-btn"
               disabled={busy === 'upgrade'}
-              onClick={(e) => void handleUpgrade(e)}
+              onClick={() => setConfirmUpgrade(true)}
             >
               <Crown size={17} weight="fill" />
               {busy === 'upgrade'
@@ -409,6 +411,16 @@ export default function SeasonPassPage() {
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmUpgrade}
+        title="Mở khóa Season Pass Premium"
+        message={`Bạn chắc chắn muốn dùng ${data.season.premiumPriceCoins} Coin để kích hoạt gói Premium mùa "${data.season.title}"?`}
+        confirmLabel={`Thanh toán ${data.season.premiumPriceCoins} Coin`}
+        busy={busy === 'upgrade'}
+        onConfirm={() => void handleUpgrade()}
+        onCancel={() => setConfirmUpgrade(false)}
+      />
     </div>
   );
 }

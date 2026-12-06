@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { CoinRewardSource, ConsumableType } from '@prisma/client';
 import { CoinApiClient, getCoinProviderMode } from '../coin/coin-api.client';
 import { CoinTrackingService } from '../coin/coin-tracking.service';
@@ -19,6 +24,7 @@ import {
 
 @Injectable()
 export class ShopService {
+  private readonly logger = new Logger(ShopService.name);
   private readonly userLocks = new Map<string, Promise<unknown>>();
 
   constructor(
@@ -102,11 +108,9 @@ export class ShopService {
         throw new BadRequestException('Vật phẩm không hợp lệ.');
       }
 
-      const existing = await this.prisma.userInventoryItem
-        .findUnique({
-          where: { userId_itemType: { userId, itemType } },
-        })
-        .catch(() => null);
+      const existing = await this.prisma.userInventoryItem.findUnique({
+        where: { userId_itemType: { userId, itemType } },
+      });
 
       if (
         itemType === ConsumableType.STREAK_FREEZE &&
@@ -137,46 +141,66 @@ export class ShopService {
         };
       }
 
-      if (itemType === ConsumableType.STREAK_FREEZE) {
+      try {
+        if (itemType === ConsumableType.STREAK_FREEZE) {
+          const updated = await this.prisma.userInventoryItem.upsert({
+            where: { userId_itemType: { userId, itemType } },
+            update: { quantity: { increment: 1 } },
+            create: { userId, itemType, quantity: 1 },
+          });
+          return {
+            purchased: true,
+            itemType,
+            quantity: updated.quantity,
+            activeUntil: null,
+            newBalance: debitResult.balance,
+          };
+        }
+
+        const hours = item.durationHours ?? 24;
+        const baseMs =
+          existing?.activeUntil && existing.activeUntil.getTime() > Date.now()
+            ? existing.activeUntil.getTime()
+            : Date.now();
+        const nextActiveUntil = new Date(baseMs + hours * 3600_000);
+
         const updated = await this.prisma.userInventoryItem.upsert({
           where: { userId_itemType: { userId, itemType } },
-          update: { quantity: { increment: 1 } },
-          create: { userId, itemType, quantity: 1 },
+          update: { activeUntil: nextActiveUntil, quantity: { increment: 1 } },
+          create: {
+            userId,
+            itemType,
+            quantity: 1,
+            activeUntil: nextActiveUntil,
+          },
         });
+
         return {
           purchased: true,
           itemType,
           quantity: updated.quantity,
-          activeUntil: null,
+          activeUntil: updated.activeUntil?.toISOString() ?? null,
           newBalance: debitResult.balance,
         };
+      } catch (err) {
+        if (getCoinProviderMode() === 'live') {
+          this.logger.error(
+            `[ShopConsumableRefundRequired] Live debit succeeded (${item.priceCoins} Coin, key=${key}, user=${userId}, item=${itemType}) but DB upsert failed`,
+            err instanceof Error ? err.stack : String(err),
+          );
+        } else if (this.mockWalletService) {
+          await this.mockWalletService
+            .creditReward({
+              userId,
+              amount: item.priceCoins,
+              idempotencyKey: `${key}:refund`,
+              source: 'SHOP_CONSUMABLE_REFUND',
+              description: `Hoàn phí mua vật phẩm ${item.name} do lỗi hệ thống`,
+            })
+            .catch(() => undefined);
+        }
+        throw err;
       }
-
-      const hours = item.durationHours ?? 24;
-      const baseMs =
-        existing?.activeUntil && existing.activeUntil.getTime() > Date.now()
-          ? existing.activeUntil.getTime()
-          : Date.now();
-      const nextActiveUntil = new Date(baseMs + hours * 3600_000);
-
-      const updated = await this.prisma.userInventoryItem.upsert({
-        where: { userId_itemType: { userId, itemType } },
-        update: { activeUntil: nextActiveUntil, quantity: { increment: 1 } },
-        create: {
-          userId,
-          itemType,
-          quantity: 1,
-          activeUntil: nextActiveUntil,
-        },
-      });
-
-      return {
-        purchased: true,
-        itemType,
-        quantity: updated.quantity,
-        activeUntil: updated.activeUntil?.toISOString() ?? null,
-        newBalance: debitResult.balance,
-      };
     });
   }
 
@@ -186,9 +210,9 @@ export class ShopService {
         idempotencyKey?.trim().slice(0, 100) ||
         `shop:mystery:${userId}:${Date.now()}`;
 
-      const existingRoll = await this.prisma.mysteryChestRoll
-        .findUnique({ where: { idempotencyKey: key } })
-        .catch(() => null);
+      const existingRoll = await this.prisma.mysteryChestRoll.findUnique({
+        where: { idempotencyKey: key },
+      });
       if (existingRoll) {
         if (existingRoll.userId !== userId) {
           throw new BadRequestException(
@@ -213,114 +237,128 @@ export class ShopService {
         );
       }
 
-      const [pref, lastRoll] = await Promise.all([
-        this.prisma.userCosmeticPreference
-          .findUnique({
+      try {
+        const [pref, lastRoll] = await Promise.all([
+          this.prisma.userCosmeticPreference.findUnique({
             where: { userId },
             select: { unlockedCosmetics: true },
-          })
-          .catch(() => null),
-        this.prisma.mysteryChestRoll
-          .findFirst({
+          }),
+          this.prisma.mysteryChestRoll.findFirst({
             where: { userId },
             orderBy: { createdAt: 'desc' },
             select: { pityCountAfter: true },
-          })
-          .catch(() => null),
-      ]);
+          }),
+        ]);
 
-      const unlocked = pref?.unlockedCosmetics ?? [];
-      const currentPity = lastRoll?.pityCountAfter ?? 0;
-      const isPityTrigger = currentPity + 1 >= MYSTERY_CHEST_PITY_THRESHOLD;
+        const unlocked = pref?.unlockedCosmetics ?? [];
+        const currentPity = lastRoll?.pityCountAfter ?? 0;
+        const isPityTrigger = currentPity + 1 >= MYSTERY_CHEST_PITY_THRESHOLD;
 
-      const picked = this.pickReward(unlocked, isPityTrigger);
-      let isDuplicate = false;
-      let refundCoins = 0;
+        const picked = this.pickReward(unlocked, isPityTrigger);
+        let isDuplicate = false;
+        let refundCoins = 0;
 
-      if (picked.rewardType === 'COSMETIC') {
-        const baseId = picked.rewardId.replace(
-          /^(char|banner|frame|nameplate):/,
-          '',
-        );
-        if (unlocked.includes(picked.rewardId) || unlocked.includes(baseId)) {
-          isDuplicate = true;
-          refundCoins = MYSTERY_CHEST_DUPLICATE_REFUND_COINS;
-          await this.creditRefundCoins(
-            userId,
-            refundCoins,
-            `refund:${key}`,
-            `Hoàn Coin trùng Rương Bí Ẩn (${picked.rewardLabel})`,
+        if (picked.rewardType === 'COSMETIC') {
+          const baseId = picked.rewardId.replace(
+            /^(char|banner|frame|nameplate):/,
+            '',
           );
-        } else {
-          const merged = Array.from(new Set([...unlocked, picked.rewardId]));
-          await this.prisma.userCosmeticPreference.upsert({
-            where: { userId },
-            update: { unlockedCosmetics: merged },
-            create: {
+          if (unlocked.includes(picked.rewardId) || unlocked.includes(baseId)) {
+            isDuplicate = true;
+            refundCoins = MYSTERY_CHEST_DUPLICATE_REFUND_COINS;
+            await this.creditRefundCoins(
               userId,
-              unlockedCosmetics: merged,
-              pinnedBadges: [],
-            },
-          });
-        }
-      } else if (picked.rewardType === 'CONSUMABLE') {
-        const itemType = picked.rewardId as ConsumableType;
-        if (itemType === ConsumableType.XP_BOOST_2X) {
-          const cur = await this.prisma.userInventoryItem
-            .findUnique({
+              refundCoins,
+              `refund:${key}`,
+              `Hoàn Coin trùng Rương Bí Ẩn (${picked.rewardLabel})`,
+            );
+          } else {
+            const merged = Array.from(new Set([...unlocked, picked.rewardId]));
+            await this.prisma.userCosmeticPreference.upsert({
+              where: { userId },
+              update: { unlockedCosmetics: merged },
+              create: {
+                userId,
+                unlockedCosmetics: merged,
+                pinnedBadges: [],
+              },
+            });
+          }
+        } else if (picked.rewardType === 'CONSUMABLE') {
+          const itemType = picked.rewardId as ConsumableType;
+          if (itemType === ConsumableType.XP_BOOST_2X) {
+            const cur = await this.prisma.userInventoryItem.findUnique({
               where: { userId_itemType: { userId, itemType } },
-            })
-            .catch(() => null);
-          const baseMs =
-            cur?.activeUntil && cur.activeUntil.getTime() > Date.now()
-              ? cur.activeUntil.getTime()
-              : Date.now();
-          await this.prisma.userInventoryItem.upsert({
-            where: { userId_itemType: { userId, itemType } },
-            update: {
-              activeUntil: new Date(baseMs + 24 * 3600_000),
-              quantity: { increment: 1 },
-            },
-            create: {
-              userId,
-              itemType,
-              quantity: 1,
-              activeUntil: new Date(baseMs + 24 * 3600_000),
-            },
-          });
-        } else {
-          await this.prisma.userInventoryItem.upsert({
-            where: { userId_itemType: { userId, itemType } },
-            update: { quantity: { increment: 1 } },
-            create: { userId, itemType, quantity: 1 },
-          });
+            });
+            const baseMs =
+              cur?.activeUntil && cur.activeUntil.getTime() > Date.now()
+                ? cur.activeUntil.getTime()
+                : Date.now();
+            await this.prisma.userInventoryItem.upsert({
+              where: { userId_itemType: { userId, itemType } },
+              update: {
+                activeUntil: new Date(baseMs + 24 * 3600_000),
+                quantity: { increment: 1 },
+              },
+              create: {
+                userId,
+                itemType,
+                quantity: 1,
+                activeUntil: new Date(baseMs + 24 * 3600_000),
+              },
+            });
+          } else {
+            await this.prisma.userInventoryItem.upsert({
+              where: { userId_itemType: { userId, itemType } },
+              update: { quantity: { increment: 1 } },
+              create: { userId, itemType, quantity: 1 },
+            });
+          }
         }
+
+        const pityCountAfter =
+          picked.rare && !isDuplicate
+            ? 0
+            : (currentPity + 1) % MYSTERY_CHEST_PITY_THRESHOLD;
+
+        const roll = await this.prisma.mysteryChestRoll.create({
+          data: {
+            userId,
+            idempotencyKey: key,
+            costCoins: MYSTERY_CHEST_COST_COINS,
+            rewardType: picked.rewardType,
+            rewardId: picked.rewardId,
+            rewardLabel: picked.rewardLabel,
+            isDuplicate,
+            refundCoins,
+            pityCountAfter,
+          },
+        });
+
+        return {
+          alreadyProcessed: false,
+          roll,
+          newBalance: debitResult.balance,
+        };
+      } catch (err) {
+        if (getCoinProviderMode() === 'live') {
+          this.logger.error(
+            `[ShopMysteryChestRefundRequired] Live debit succeeded (${MYSTERY_CHEST_COST_COINS} Coin, key=${key}, user=${userId}) but DB reward/roll write failed`,
+            err instanceof Error ? err.stack : String(err),
+          );
+        } else if (this.mockWalletService) {
+          await this.mockWalletService
+            .creditReward({
+              userId,
+              amount: MYSTERY_CHEST_COST_COINS,
+              idempotencyKey: `${key}:refund`,
+              source: 'SHOP_MYSTERY_CHEST_REFUND',
+              description: 'Hoàn phí mở Rương Bí Ẩn do lỗi hệ thống',
+            })
+            .catch(() => undefined);
+        }
+        throw err;
       }
-
-      const pityCountAfter =
-        picked.rare && !isDuplicate
-          ? 0
-          : (currentPity + 1) % MYSTERY_CHEST_PITY_THRESHOLD;
-
-      const roll = await this.prisma.mysteryChestRoll.create({
-        data: {
-          userId,
-          idempotencyKey: key,
-          costCoins: MYSTERY_CHEST_COST_COINS,
-          rewardType: picked.rewardType,
-          rewardId: picked.rewardId,
-          rewardLabel: picked.rewardLabel,
-          isDuplicate,
-          refundCoins,
-          pityCountAfter,
-        },
-      });
-
-      return {
-        alreadyProcessed: false,
-        roll,
-        newBalance: debitResult.balance,
-      };
     });
   }
 
@@ -431,6 +469,13 @@ export class ShopService {
           idempotencyKey,
           res.externalTxId,
           res.responsePayload,
+        );
+      } else if (res.status === 'UNKNOWN' || res.status === 'PENDING') {
+        await this.coinTrackingService.recordUnknown(
+          idempotencyKey,
+          res.errorMessage,
+          res.responsePayload,
+          res.errorCode,
         );
       } else if (res.status === 'FAILED') {
         await this.coinTrackingService.recordFailed(

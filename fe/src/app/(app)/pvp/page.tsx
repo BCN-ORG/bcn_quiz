@@ -15,7 +15,7 @@ import {
   WarningCircle,
 } from '@phosphor-icons/react';
 import { apiUrl, request } from '@/lib/api';
-import { Loading } from '@/components/ui';
+import { ConfirmDialog, Loading } from '@/components/ui';
 import { CodeBlock, FormattedText } from '@/components/code-block';
 import { QuizImage } from '@/components/quiz-image';
 import { playChestSfx, triggerCelebrationBurst } from '@/lib/sound-effects';
@@ -52,6 +52,8 @@ interface PvpMatchDetail {
     question: string;
     code?: string | null;
     imageUrl?: string | null;
+    correctAnswer?: string;
+    explanation?: string | null;
     options: Array<{ id: string; label: string; text: string; isCode?: boolean }>;
   }>;
 }
@@ -74,6 +76,7 @@ export default function PvpPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [leaveConfirm, setLeaveConfirm] = useState(false);
   const questionStartRef = useRef<number>(Date.now());
 
   const loadLobby = useCallback(async () => {
@@ -277,11 +280,31 @@ export default function PvpPage() {
 
             <button
               type="button"
-              className="button secondary"
-              style={{ minHeight: 34, padding: '0 12px', fontSize: 12.5 }}
-              onClick={() => setMatch(null)}
+              className="button secondary btn-sm"
+              disabled={busy}
+              onClick={() => {
+                if (match.status === 'IN_PROGRESS') {
+                  setLeaveConfirm(true);
+                } else if (match.status === 'WAITING') {
+                  setBusy(true);
+                  void request
+                    .post(`/pvp/matches/${match.id}/leave`, {})
+                    .catch(() => undefined)
+                    .finally(() => {
+                      setBusy(false);
+                      setMatch(null);
+                    });
+                } else {
+                  setMatch(null);
+                }
+              }}
             >
-              <SignOut size={14} /> Rời màn hình trận
+              <SignOut size={14} />{' '}
+              {match.status === 'WAITING'
+                ? 'Hủy phòng'
+                : match.status === 'IN_PROGRESS'
+                  ? 'Đầu hàng & Rời trận'
+                  : 'Quay lại sảnh'}
             </button>
           </div>
 
@@ -376,23 +399,80 @@ export default function PvpPage() {
               </button>
             </div>
           ) : match.status === 'COMPLETED' ? (
-            <div className="pvp-result-banner">
-              <Trophy size={36} weight="fill" color="#f59e0b" />
-              <h3 style={{ margin: 0, fontSize: 20, fontFamily: 'var(--font-display)' }}>
-                {match.winnerId === null
-                  ? 'Trận đấu hòa đầy kịch tính!'
-                  : match.winnerId === match.player1.userId
-                    ? `${match.player1.fullName} giành chiến thắng!`
-                    : `${match.player2?.fullName ?? 'Người chơi 2'} giành chiến thắng!`}
-              </h3>
-              <button
-                type="button"
-                className="button"
-                style={{ marginTop: 6 }}
-                onClick={() => setMatch(null)}
-              >
-                Quay lại sảnh PvP
-              </button>
+            <div style={{ display: 'grid', gap: 16 }}>
+              <div className="pvp-result-banner">
+                <Trophy size={36} weight="fill" color="#f59e0b" />
+                <h3 style={{ margin: 0, fontSize: 20, fontFamily: 'var(--font-display)' }}>
+                  {match.winnerId === null
+                    ? 'Trận đấu hòa đầy kịch tính!'
+                    : match.winnerId === match.player1.userId
+                      ? `${match.player1.fullName} giành chiến thắng!`
+                      : `${match.player2?.fullName ?? 'Người chơi 2'} giành chiến thắng!`}
+                </h3>
+                <button
+                  type="button"
+                  className="button"
+                  style={{ marginTop: 6 }}
+                  onClick={() => setMatch(null)}
+                >
+                  Quay lại sảnh PvP
+                </button>
+              </div>
+
+              {match.questions.some((q) => Boolean(q.correctAnswer)) ? (
+                <div className="pvp-review-list">
+                  <strong style={{ fontSize: 14, color: 'var(--muted)' }}>
+                    Xem lại đáp án trận đấu ({match.questions.length} câu)
+                  </strong>
+                  {match.questions.map((q) => {
+                    const mine = match.myAnswers.find((a) => a.questionIndex === q.index);
+                    const isRight = Boolean(mine?.isCorrect);
+                    return (
+                      <article key={q.quizId} className="pvp-review-item">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <span className="mk-topic-pill">Câu {q.index + 1}</span>
+                          <span className={`status ${isRight ? 'status-completed' : 'status-rejected'}`}>
+                            {mine ? (isRight ? `Đúng (+${mine.points}đ)` : `Sai (Bạn chọn ${mine.selectedAnswer})`) : 'Chưa trả lời'}
+                          </span>
+                        </div>
+                        <div style={{ fontWeight: 650, fontSize: 14.5, lineHeight: 1.5 }}>
+                          <FormattedText text={q.question} />
+                        </div>
+                        {q.imageUrl ? (
+                          <QuizImage src={q.imageUrl} alt="Ảnh minh họa câu hỏi" />
+                        ) : null}
+                        {q.code ? <CodeBlock code={q.code} /> : null}
+                        {q.correctAnswer ? (
+                          <div style={{ fontSize: 13, color: 'var(--accent-strong)', fontWeight: 700 }}>
+                            Đáp án đúng: {q.correctAnswer}
+                            {(() => {
+                              const opt = q.options.find(
+                                (o) => o.label.toUpperCase() === q.correctAnswer?.toUpperCase(),
+                              );
+                              if (!opt) return null;
+                              return (
+                                <>
+                                  {' — '}
+                                  {opt.isCode ? (
+                                    <code className="quiz-inline-code">{opt.text}</code>
+                                  ) : (
+                                    <FormattedText text={opt.text} />
+                                  )}
+                                </>
+                              );
+                            })()}
+                          </div>
+                        ) : null}
+                        {q.explanation ? (
+                          <p style={{ margin: 0, fontSize: 13, color: 'var(--muted)', lineHeight: 1.5 }}>
+                            <FormattedText text={q.explanation} />
+                          </p>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
           ) : activeQuestion ? (
             <div style={{ display: 'grid', gap: 14 }}>
@@ -556,6 +636,27 @@ export default function PvpPage() {
         )}
       </section>
       </div>
+
+      <ConfirmDialog
+        open={leaveConfirm && Boolean(match)}
+        title="Đầu hàng & rời trận PvP?"
+        message="Trận đấu đang diễn ra. Nếu rời trận lúc này, bạn sẽ bị xử thua và đối thủ sẽ giành chiến thắng ngay lập tức."
+        confirmLabel="Xác nhận đầu hàng"
+        danger
+        cancelPrimary
+        busy={busy}
+        onConfirm={() => {
+          if (!match) return;
+          setBusy(true);
+          setLeaveConfirm(false);
+          void request
+            .post(`/pvp/matches/${match.id}/leave`, {})
+            .then(() => refreshMatch(match.id))
+            .catch(() => setMatch(null))
+            .finally(() => setBusy(false));
+        }}
+        onCancel={() => setLeaveConfirm(false)}
+      />
     </div>
   );
 }

@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Optional } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import {
   CoinRewardSource,
   ConsumableType,
@@ -98,6 +103,9 @@ export function cappedBossContribution(highestScore: number): number {
 
 @Injectable()
 export class XpService {
+  private readonly logger = new Logger(XpService.name);
+  private readonly userLocks = new Map<string, Promise<unknown>>();
+
   constructor(
     private readonly prisma: PrismaService,
     @Optional()
@@ -658,6 +666,28 @@ export class XpService {
     };
   }
 
+  private async withUserLock<T>(
+    userId: string,
+    fn: () => Promise<T>,
+  ): Promise<T> {
+    const prev = this.userLocks.get(userId) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const next = prev.then(() => gate);
+    this.userLocks.set(userId, next);
+    try {
+      await prev;
+      return await fn();
+    } finally {
+      release();
+      if (this.userLocks.get(userId) === next) {
+        this.userLocks.delete(userId);
+      }
+    }
+  }
+
   async purchaseCosmetic(
     userId: string,
     cosmeticId: string,
@@ -673,139 +703,163 @@ export class XpService {
     unlockedCosmetics: string[];
     newBalance?: number;
   }> {
-    const price = SHOP_COSMETIC_PRICES[cosmeticId];
-    if (price === undefined) {
-      throw new BadRequestException('Gói trang bị không tồn tại.');
-    }
-
-    const existing = await this.prisma.userCosmeticPreference
-      .findUnique({ where: { userId } })
-      .catch(() => null);
-    const currentUnlocked = existing?.unlockedCosmetics ?? [];
-
-    if (this.isCosmeticUnlocked(currentUnlocked, cosmeticId)) {
-      return {
-        purchased: false,
-        alreadyOwned: true,
-        cosmeticId,
-        equippedTierId: existing?.equippedTierId ?? null,
-        equippedCharacterId:
-          existing?.equippedCharacterId ?? existing?.equippedTierId ?? null,
-        equippedBannerId:
-          existing?.equippedBannerId ?? existing?.equippedTierId ?? null,
-        equippedFrameId:
-          existing?.equippedFrameId ?? existing?.equippedTierId ?? null,
-        equippedNameplateId:
-          existing?.equippedNameplateId ?? existing?.equippedTierId ?? null,
-        unlockedCosmetics: currentUnlocked,
-      };
-    }
-
-    const idempotencyKey = `shop:cosmetic:${userId}:${cosmeticId}`;
-    let debited = false;
-    let newBalance: number | undefined;
-
-    if (getCoinProviderMode() === 'live') {
-      if (!this.coinWalletService || !this.coinApiClient) {
-        throw new BadRequestException('Ví Coin hiện chưa sẵn sàng.');
+    return this.withUserLock(userId, async () => {
+      const price = SHOP_COSMETIC_PRICES[cosmeticId];
+      if (price === undefined) {
+        throw new BadRequestException('Gói trang bị không tồn tại.');
       }
-      const treasuryDiscordId = this.coinApiClient.getTreasuryDiscordId();
-      if (!treasuryDiscordId) {
-        throw new BadRequestException(
-          'Chưa cấu hình tài khoản Treasury nhận thanh toán Cosmetic.',
-        );
-      }
-      const transfer = await this.coinWalletService.transferToDiscordId(
-        userId,
-        userId,
-        treasuryDiscordId,
-        price,
-        idempotencyKey,
-        `Mua trang bị BCN Arena (${cosmeticId})`,
-      );
-      debited = true;
-      newBalance = transfer.senderBalance;
-    } else {
-      if (!this.mockWalletService) {
-        throw new BadRequestException('Ví Coin hiện chưa sẵn sàng.');
-      }
-      const debit = await this.mockWalletService.debitPurchase({
-        userId,
-        amount: price,
-        idempotencyKey,
-        description: `Mua trang bị BCN Arena (${cosmeticId})`,
+
+      const existing = await this.prisma.userCosmeticPreference.findUnique({
+        where: { userId },
       });
-      debited = debit.debited;
-      newBalance = debit.balance;
-    }
+      const currentUnlocked = existing?.unlockedCosmetics ?? [];
 
-    const isBundle = !cosmeticId.includes(':');
-    const bundlePieces = isBundle
-      ? [
-          `char:${cosmeticId}`,
-          `banner:${cosmeticId}`,
-          `frame:${cosmeticId}`,
-          `nameplate:${cosmeticId}`,
-        ]
-      : [];
-    const nextUnlocked = Array.from(
-      new Set([...currentUnlocked, cosmeticId, ...bundlePieces]),
-    );
+      if (this.isCosmeticUnlocked(currentUnlocked, cosmeticId)) {
+        return {
+          purchased: false,
+          alreadyOwned: true,
+          cosmeticId,
+          equippedTierId: existing?.equippedTierId ?? null,
+          equippedCharacterId:
+            existing?.equippedCharacterId ?? existing?.equippedTierId ?? null,
+          equippedBannerId:
+            existing?.equippedBannerId ?? existing?.equippedTierId ?? null,
+          equippedFrameId:
+            existing?.equippedFrameId ?? existing?.equippedTierId ?? null,
+          equippedNameplateId:
+            existing?.equippedNameplateId ?? existing?.equippedTierId ?? null,
+          unlockedCosmetics: currentUnlocked,
+        };
+      }
 
-    const nextEquippedTierId = isBundle
-      ? cosmeticId
-      : (existing?.equippedTierId ?? null);
-    const nextCharacterId =
-      isBundle || cosmeticId.startsWith('char:')
-        ? cosmeticId
-        : (existing?.equippedCharacterId ?? existing?.equippedTierId ?? null);
-    const nextBannerId =
-      isBundle || cosmeticId.startsWith('banner:')
-        ? cosmeticId
-        : (existing?.equippedBannerId ?? existing?.equippedTierId ?? null);
-    const nextFrameId =
-      isBundle || cosmeticId.startsWith('frame:')
-        ? cosmeticId
-        : (existing?.equippedFrameId ?? existing?.equippedTierId ?? null);
-    const nextNameplateId =
-      isBundle || cosmeticId.startsWith('nameplate:')
-        ? cosmeticId
-        : (existing?.equippedNameplateId ?? existing?.equippedTierId ?? null);
+      const idempotencyKey = `shop:cosmetic:${userId}:${cosmeticId}`;
+      let debited = false;
+      let newBalance: number | undefined;
 
-    await this.prisma.userCosmeticPreference.upsert({
-      where: { userId },
-      update: {
-        unlockedCosmetics: nextUnlocked,
+      if (getCoinProviderMode() === 'live') {
+        if (!this.coinWalletService || !this.coinApiClient) {
+          throw new BadRequestException('Ví Coin hiện chưa sẵn sàng.');
+        }
+        const treasuryDiscordId = this.coinApiClient.getTreasuryDiscordId();
+        if (!treasuryDiscordId) {
+          throw new BadRequestException(
+            'Chưa cấu hình tài khoản Treasury nhận thanh toán Cosmetic.',
+          );
+        }
+        const transfer = await this.coinWalletService.transferToDiscordId(
+          userId,
+          userId,
+          treasuryDiscordId,
+          price,
+          idempotencyKey,
+          `Mua trang bị BCN Arena (${cosmeticId})`,
+        );
+        debited = true;
+        newBalance = transfer.senderBalance;
+      } else {
+        if (!this.mockWalletService) {
+          throw new BadRequestException('Ví Coin hiện chưa sẵn sàng.');
+        }
+        const debit = await this.mockWalletService.debitPurchase({
+          userId,
+          amount: price,
+          idempotencyKey,
+          description: `Mua trang bị BCN Arena (${cosmeticId})`,
+        });
+        debited = debit.debited;
+        newBalance = debit.balance;
+      }
+
+      const isBundle = !cosmeticId.includes(':');
+      const bundlePieces = isBundle
+        ? [
+            `char:${cosmeticId}`,
+            `banner:${cosmeticId}`,
+            `frame:${cosmeticId}`,
+            `nameplate:${cosmeticId}`,
+          ]
+        : [];
+      const nextUnlocked = Array.from(
+        new Set([...currentUnlocked, cosmeticId, ...bundlePieces]),
+      );
+
+      const nextEquippedTierId = isBundle
+        ? cosmeticId
+        : (existing?.equippedTierId ?? null);
+      const nextCharacterId =
+        isBundle || cosmeticId.startsWith('char:')
+          ? cosmeticId
+          : (existing?.equippedCharacterId ?? existing?.equippedTierId ?? null);
+      const nextBannerId =
+        isBundle || cosmeticId.startsWith('banner:')
+          ? cosmeticId
+          : (existing?.equippedBannerId ?? existing?.equippedTierId ?? null);
+      const nextFrameId =
+        isBundle || cosmeticId.startsWith('frame:')
+          ? cosmeticId
+          : (existing?.equippedFrameId ?? existing?.equippedTierId ?? null);
+      const nextNameplateId =
+        isBundle || cosmeticId.startsWith('nameplate:')
+          ? cosmeticId
+          : (existing?.equippedNameplateId ?? existing?.equippedTierId ?? null);
+
+      try {
+        await this.prisma.userCosmeticPreference.upsert({
+          where: { userId },
+          update: {
+            unlockedCosmetics: nextUnlocked,
+            equippedTierId: nextEquippedTierId,
+            equippedCharacterId: nextCharacterId,
+            equippedBannerId: nextBannerId,
+            equippedFrameId: nextFrameId,
+            equippedNameplateId: nextNameplateId,
+          },
+          create: {
+            userId,
+            unlockedCosmetics: nextUnlocked,
+            equippedTierId: nextEquippedTierId,
+            equippedCharacterId: nextCharacterId,
+            equippedBannerId: nextBannerId,
+            equippedFrameId: nextFrameId,
+            equippedNameplateId: nextNameplateId,
+            pinnedBadges: [],
+          },
+        });
+      } catch (err) {
+        if (debited) {
+          if (getCoinProviderMode() === 'live') {
+            this.logger.error(
+              `[CosmeticPurchaseRefundRequired] Live debit succeeded (${price} Coin, key=${idempotencyKey}, user=${userId}, cosmetic=${cosmeticId}) but DB upsert failed`,
+              err instanceof Error ? err.stack : String(err),
+            );
+          } else if (this.mockWalletService) {
+            await this.mockWalletService
+              .creditReward({
+                userId,
+                amount: price,
+                idempotencyKey: `${idempotencyKey}:refund`,
+                source: 'COSMETIC_PURCHASE_REFUND',
+                description: `Hoàn phí mua trang bị (${cosmeticId}) do lỗi hệ thống`,
+              })
+              .catch(() => undefined);
+          }
+        }
+        throw err;
+      }
+
+      return {
+        purchased: debited,
+        alreadyOwned: false,
+        cosmeticId,
         equippedTierId: nextEquippedTierId,
         equippedCharacterId: nextCharacterId,
         equippedBannerId: nextBannerId,
         equippedFrameId: nextFrameId,
         equippedNameplateId: nextNameplateId,
-      },
-      create: {
-        userId,
         unlockedCosmetics: nextUnlocked,
-        equippedTierId: nextEquippedTierId,
-        equippedCharacterId: nextCharacterId,
-        equippedBannerId: nextBannerId,
-        equippedFrameId: nextFrameId,
-        equippedNameplateId: nextNameplateId,
-        pinnedBadges: [],
-      },
+        newBalance,
+      };
     });
-
-    return {
-      purchased: debited,
-      alreadyOwned: false,
-      cosmeticId,
-      equippedTierId: nextEquippedTierId,
-      equippedCharacterId: nextCharacterId,
-      equippedBannerId: nextBannerId,
-      equippedFrameId: nextFrameId,
-      equippedNameplateId: nextNameplateId,
-      unlockedCosmetics: nextUnlocked,
-      newBalance,
-    };
   }
 
   async getPlayerProfile(targetUserId: string): Promise<PlayerProfileDto> {

@@ -5,6 +5,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { CoinRewardSource, PvpMatchStatus, XpSourceType } from '@prisma/client';
+import { randomBytes } from 'crypto';
 import { EventEmitter } from 'events';
 import {
   Observable,
@@ -15,6 +16,7 @@ import {
   merge,
   of,
   switchMap,
+  takeWhile,
 } from 'rxjs';
 import { getCoinProviderMode } from '../coin/coin-api.client';
 import { CoinTrackingService } from '../coin/coin-tracking.service';
@@ -75,6 +77,12 @@ export class PvpService {
           of({ data: { type: 'CONNECTED', matchId } }),
           fromEvent(this.emitter, `match:${matchId}`).pipe(
             map((payload) => ({ data: payload as Record<string, unknown> })),
+            takeWhile(
+              (ev) =>
+                ev.data.type !== 'MATCH_END' &&
+                ev.data.type !== 'MATCH_CANCELLED',
+              true,
+            ),
           ),
         ),
       ),
@@ -151,7 +159,7 @@ export class PvpService {
       .slice(0, Math.min(PVP_QUESTIONS_PER_MATCH, quizzes.length))
       .map((q) => q.id);
 
-    const inviteCode = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const inviteCode = randomBytes(4).toString('hex').slice(0, 6).toUpperCase();
 
     const match = await this.prisma.pvpMatch.create({
       data: {
@@ -216,6 +224,69 @@ export class PvpService {
     return updated;
   }
 
+  async leaveOrCancelMatch(matchId: string, userId: string) {
+    const match = await this.prisma.pvpMatch.findUnique({
+      where: { id: matchId },
+    });
+    if (!match) {
+      throw new NotFoundException('Không tìm thấy phòng PvP.');
+    }
+    if (match.player1Id !== userId && match.player2Id !== userId) {
+      throw new BadRequestException('Bạn không thuộc trận đấu này.');
+    }
+
+    if (match.status === PvpMatchStatus.WAITING) {
+      const cancelled = await this.prisma.pvpMatch.updateMany({
+        where: { id: matchId, status: PvpMatchStatus.WAITING },
+        data: { status: PvpMatchStatus.CANCELLED, endedAt: new Date() },
+      });
+      if (cancelled.count > 0) {
+        this.emitMatch(matchId, {
+          type: 'MATCH_CANCELLED',
+          matchId,
+          cancelledBy: userId,
+        });
+      }
+      return { status: PvpMatchStatus.CANCELLED, cancelled: true };
+    }
+
+    if (match.status === PvpMatchStatus.IN_PROGRESS && match.player2Id) {
+      const opponentId =
+        match.player1Id === userId ? match.player2Id : match.player1Id;
+      const forfeited = await this.prisma.pvpMatch.updateMany({
+        where: { id: matchId, status: PvpMatchStatus.IN_PROGRESS },
+        data: {
+          status: PvpMatchStatus.COMPLETED,
+          winnerId: opponentId,
+          endedAt: new Date(),
+        },
+      });
+      if (forfeited.count > 0) {
+        this.emitMatch(matchId, {
+          type: 'MATCH_END',
+          matchId,
+          winnerId: opponentId,
+          forfeitedBy: userId,
+          player1Score: match.player1Score,
+          player2Score: match.player2Score,
+        });
+        await this.settleMatch(
+          matchId,
+          match.player1Id,
+          match.player2Id,
+          opponentId,
+        );
+      }
+      return {
+        status: PvpMatchStatus.COMPLETED,
+        forfeited: true,
+        winnerId: opponentId,
+      };
+    }
+
+    return { status: match.status, unchanged: true };
+  }
+
   async getMatchDetail(matchId: string, userId: string) {
     const match = await this.prisma.pvpMatch.findUnique({
       where: { id: matchId },
@@ -243,6 +314,7 @@ export class PvpService {
     ]);
 
     const quizMap = new Map(quizzes.map((q) => [q.id, q]));
+    const isCompleted = match.status === PvpMatchStatus.COMPLETED;
     const orderedQuestions = match.questionIds
       .map((id, idx) => {
         const q = quizMap.get(id);
@@ -253,6 +325,12 @@ export class PvpService {
           question: q.question,
           code: q.code ?? null,
           imageUrl: q.imageUrl ?? null,
+          ...(isCompleted
+            ? {
+                correctAnswer: q.answer,
+                explanation: q.explanation ?? null,
+              }
+            : {}),
           options: q.options.map((o) => ({
             id: o.id,
             label: o.label,
@@ -356,7 +434,7 @@ export class PvpService {
       : 0;
     const points = isCorrect ? 100 + speedBonus : 0;
 
-    await this.prisma.pvpMatchAnswer.upsert({
+    const savedAnswer = await this.prisma.pvpMatchAnswer.upsert({
       where: {
         matchId_userId_questionIndex: {
           matchId,
@@ -439,8 +517,8 @@ export class PvpService {
     }
 
     return {
-      isCorrect,
-      points,
+      isCorrect: savedAnswer.isCorrect,
+      points: savedAnswer.points,
       correctAnswer: quiz.answer,
       matchCompleted: bothFinished,
       winnerId,
@@ -599,6 +677,13 @@ export class PvpService {
           idempotencyKey,
           res.externalTxId,
           res.responsePayload,
+        );
+      } else if (res.status === 'UNKNOWN' || res.status === 'PENDING') {
+        await this.coinTrackingService.recordUnknown(
+          idempotencyKey,
+          res.errorMessage,
+          res.responsePayload,
+          res.errorCode,
         );
       } else if (res.status === 'FAILED') {
         await this.coinTrackingService.recordFailed(

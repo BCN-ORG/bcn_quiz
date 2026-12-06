@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -93,10 +94,15 @@ export class GuildController {
     @Param('requestId') requestId: string,
     @Body() body: { decision?: 'APPROVED' | 'REJECTED' },
   ) {
+    if (body?.decision !== 'APPROVED' && body?.decision !== 'REJECTED') {
+      throw new BadRequestException(
+        'Quyết định duyệt đơn phải là APPROVED hoặc REJECTED.',
+      );
+    }
     return this.guildService.reviewJoinRequest(
       this.extractUserId(req),
       requestId,
-      body?.decision === 'APPROVED' ? 'APPROVED' : 'REJECTED',
+      body.decision,
     );
   }
 

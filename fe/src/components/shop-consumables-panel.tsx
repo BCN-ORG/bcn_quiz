@@ -17,6 +17,7 @@ import {
   type ShopInventory,
 } from '@/lib/quests-shop';
 import { playChestSfx, triggerCelebrationBurst } from '@/lib/sound-effects';
+import { ConfirmDialog } from '@/components/ui';
 
 export function ShopConsumablesPanel({
   coinBalance,
@@ -32,6 +33,11 @@ export function ShopConsumablesPanel({
     null,
   );
   const [toast, setToast] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<
+    | { kind: 'CHEST'; x: number; y: number }
+    | { kind: 'CONSUMABLE'; itemType: ConsumableType; name: string; price: number; x: number; y: number }
+    | null
+  >(null);
 
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -54,7 +60,8 @@ export function ShopConsumablesPanel({
 
   const handleBuyConsumable = async (
     itemType: ConsumableType,
-    e: React.MouseEvent<HTMLButtonElement>,
+    x: number,
+    y: number,
   ) => {
     if (busyKey) return;
     setBusyKey(itemType);
@@ -64,7 +71,7 @@ export function ShopConsumablesPanel({
       const idem = `consumable:${itemType}:${Date.now()}:${Math.random().toString(36).slice(2, 8)}`;
       const res = await questsShopApi.purchaseConsumable(itemType, idem);
       playChestSfx();
-      triggerCelebrationBurst(e.clientX, e.clientY);
+      triggerCelebrationBurst(x, y);
       setToast(
         itemType === 'STREAK_FREEZE'
           ? `Đã mua Khiên Giữ Chuỗi (hiện có ${res.quantity} khiên).`
@@ -79,7 +86,7 @@ export function ShopConsumablesPanel({
     }
   };
 
-  const handleOpenChest = async (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleOpenChest = async (x: number, y: number) => {
     if (busyKey) return;
     setBusyKey('MYSTERY_CHEST');
     setError(null);
@@ -89,7 +96,7 @@ export function ShopConsumablesPanel({
       const res = await questsShopApi.openMysteryChest(idem);
       setLastRoll(res.roll);
       playChestSfx();
-      triggerCelebrationBurst(e.clientX, e.clientY);
+      triggerCelebrationBurst(x, y);
       await load();
       onBalanceOrUnlockChanged?.();
     } catch (err) {
@@ -167,7 +174,9 @@ export function ShopConsumablesPanel({
             type="button"
             className="rpg-evo-buy-btn"
             disabled={busyKey !== null || coinBalance < chestCost}
-            onClick={(e) => void handleOpenChest(e)}
+            onClick={(e) =>
+              setPendingAction({ kind: 'CHEST', x: e.clientX, y: e.clientY })
+            }
           >
             <Sparkle size={16} weight="fill" />
             {busyKey === 'MYSTERY_CHEST'
@@ -290,7 +299,16 @@ export function ShopConsumablesPanel({
                 disabled={
                   busyKey !== null || maxed || coinBalance < item.priceCoins
                 }
-                onClick={(e) => void handleBuyConsumable(item.itemType, e)}
+                onClick={(e) =>
+                  setPendingAction({
+                    kind: 'CONSUMABLE',
+                    itemType: item.itemType,
+                    name: item.name,
+                    price: item.priceCoins,
+                    x: e.clientX,
+                    y: e.clientY,
+                  })
+                }
               >
                 <Coins size={15} weight="fill" />
                 {busyKey === item.itemType
@@ -305,6 +323,41 @@ export function ShopConsumablesPanel({
           );
         })}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingAction)}
+        title={
+          pendingAction?.kind === 'CHEST'
+            ? 'Xác nhận mở Rương Bí Ẩn'
+            : `Xác nhận mua ${pendingAction?.name ?? 'vật phẩm'}`
+        }
+        message={
+          pendingAction?.kind === 'CHEST'
+            ? `Mở 1 Rương Bí Ẩn với chi phí ${chestCost} Coin?`
+            : pendingAction
+              ? `Mua "${pendingAction.name}" với giá ${pendingAction.price} Coin?`
+              : ''
+        }
+        confirmLabel={
+          pendingAction?.kind === 'CHEST'
+            ? `Mở Rương (${chestCost} Coin)`
+            : pendingAction
+              ? `Thanh toán ${pendingAction.price} Coin`
+              : 'Xác nhận'
+        }
+        busy={busyKey !== null}
+        onCancel={() => setPendingAction(null)}
+        onConfirm={() => {
+          if (!pendingAction) return;
+          const action = pendingAction;
+          setPendingAction(null);
+          if (action.kind === 'CHEST') {
+            void handleOpenChest(action.x, action.y);
+          } else {
+            void handleBuyConsumable(action.itemType, action.x, action.y);
+          }
+        }}
+      />
     </div>
   );
 }

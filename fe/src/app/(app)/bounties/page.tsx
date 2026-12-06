@@ -37,7 +37,7 @@ import {
 } from '@/lib/character-progression';
 import { xpApi, type XpMe } from '@/lib/xp';
 import type { Bounty, BountyAssignment, BountyCategory, BountyStats } from '@/lib/types';
-import { Loading, Empty, PaginationNav } from '@/components/ui';
+import { ConfirmDialog, Loading, Empty, PaginationNav } from '@/components/ui';
 
 interface CategoryItem {
   key: BountyCategory | 'ALL';
@@ -187,8 +187,12 @@ export default function BountyBoardPage() {
     );
   }, [history]);
 
+  const [actionBusy, setActionBusy] = useState(false);
+
   // Handle Accept Bounty
   const handleAccept = async (bounty: Bounty) => {
+    if (actionBusy) return;
+    setActionBusy(true);
     try {
       setErrorToast(null);
       const newAssignment = await request.post<BountyAssignment>(`/bounties/${bounty.id}/accept`);
@@ -199,14 +203,23 @@ export default function BountyBoardPage() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể nhận nhiệm vụ này.';
       setErrorToast(msg);
+    } finally {
+      setActionBusy(false);
     }
   };
 
-  // Handle Abandon Bounty
-  const handleAbandon = async () => {
-    if (!activeAssignment) return;
-    if (!confirm('Bạn có chắc chắn muốn bỏ nhiệm vụ này? Tiến trình làm bài sẽ không được lưu.')) return;
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
 
+  // Handle Abandon Bounty
+  const handleAbandon = () => {
+    if (!activeAssignment || actionBusy) return;
+    setConfirmAbandon(true);
+  };
+
+  const confirmAbandonBounty = async () => {
+    if (!activeAssignment || actionBusy) return;
+    setConfirmAbandon(false);
+    setActionBusy(true);
     try {
       await request.post(`/bounties/${activeAssignment.bountyId}/abandon`);
       setActiveAssignment(null);
@@ -216,13 +229,15 @@ export default function BountyBoardPage() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể hủy nhiệm vụ.';
       setErrorToast(msg);
+    } finally {
+      setActionBusy(false);
     }
   };
 
   // Handle Submit Deliverable
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeAssignment || !submittingUrl.trim()) return;
+    if (isSubmitting || !activeAssignment || !submittingUrl.trim()) return;
 
     try {
       setIsSubmitting(true);
@@ -268,6 +283,7 @@ export default function BountyBoardPage() {
 
   // Handle Claim Reward
   const handleClaimReward = async (assignment: BountyAssignment) => {
+    if (isClaiming) return;
     try {
       setIsClaiming(true);
       setErrorToast(null);
@@ -1385,6 +1401,17 @@ export default function BountyBoardPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmAbandon}
+        title="Hủy nhiệm vụ hiện tại?"
+        message="Bạn có chắc chắn muốn bỏ nhiệm vụ này? Tiến trình làm bài sẽ không được lưu."
+        confirmLabel="Xác nhận bỏ nhiệm vụ"
+        danger
+        cancelPrimary
+        onConfirm={() => void confirmAbandonBounty()}
+        onCancel={() => setConfirmAbandon(false)}
+      />
     </div>
   );
 }

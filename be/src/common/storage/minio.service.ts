@@ -116,6 +116,7 @@ export class MinioService implements OnModuleInit {
       process.env.MINIO_TOPIC_IMAGE_FOLDER ?? 'topic-images',
       process.env.MINIO_QUIZ_IMAGE_FOLDER ?? 'quiz-images',
       process.env.MINIO_PROJECT_REQUIREMENT_FOLDER ?? 'project-requirements',
+      process.env.MINIO_SUPPORT_IMAGE_FOLDER ?? 'support-images',
     ]
       .map((folder) => folder.replace(/^\/+|\/+$/g, ''))
       .filter(Boolean);

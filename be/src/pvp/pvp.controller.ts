@@ -85,6 +85,13 @@ export class PvpController {
     return this.pvpService.submitAnswer(id, this.extractUserId(req), body);
   }
 
+  @Permissions(...CONTENT_READ)
+  @Post('matches/:id/leave')
+  @HttpCode(HttpStatus.OK)
+  async leaveMatch(@Request() req: ExpressRequest, @Param('id') id: string) {
+    return this.pvpService.leaveOrCancelMatch(id, this.extractUserId(req));
+  }
+
   @Permissions(...CONTENT_UPDATE)
   @Get('admin/overview')
   async getAdminOverview() {

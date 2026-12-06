@@ -115,6 +115,13 @@ export function AdminGuilds({ canDelete }: { canDelete: boolean }) {
     }
   };
 
+  const [confirmKick, setConfirmKick] = useState<{
+    guildId: string;
+    userId: string;
+    name: string;
+    isLastMember: boolean;
+  } | null>(null);
+
   const handleKick = async (guildId: string, userId: string, name: string) => {
     if (busy) return;
     setBusy(true);
@@ -343,7 +350,12 @@ export function AdminGuilds({ canDelete }: { canDelete: boolean }) {
                         style={{ minHeight: 28, padding: '0 9px', fontSize: 11.5 }}
                         disabled={busy}
                         onClick={() =>
-                          void handleKick(detail.id, m.userId, m.fullName || m.userId)
+                          setConfirmKick({
+                            guildId: detail.id,
+                            userId: m.userId,
+                            name: m.fullName || m.userId,
+                            isLastMember: detail.members.length <= 1,
+                          })
                         }
                       >
                         <UserMinus size={13} /> Kick
@@ -370,6 +382,28 @@ export function AdminGuilds({ canDelete }: { canDelete: boolean }) {
           danger
           onCancel={() => setConfirmDelete(null)}
           onConfirm={() => void handleDeleteGuild()}
+        />
+      ) : null}
+
+      {confirmKick ? (
+        <ConfirmDialog
+          open
+          title={`Xóa ${confirmKick.name} khỏi Bang hội?`}
+          message={
+            confirmKick.isLastMember
+              ? 'Đây là thành viên cuối cùng. Xóa thành viên này sẽ tự động giải tán Bang hội vĩnh viễn.'
+              : `Bạn có chắc muốn mời ${confirmKick.name} rời khỏi Bang hội này không?`
+          }
+          confirmLabel="Xác nhận Kick"
+          danger
+          cancelPrimary
+          busy={busy}
+          onCancel={() => setConfirmKick(null)}
+          onConfirm={() => {
+            const target = confirmKick;
+            setConfirmKick(null);
+            void handleKick(target.guildId, target.userId, target.name);
+          }}
         />
       ) : null}
     </div>

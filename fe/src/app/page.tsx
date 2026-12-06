@@ -75,11 +75,13 @@ export default function HomePage() {
             </div>
             <div className="device device-tablet">
               <div className="device-screen">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/brand/shot-dashboard.png" alt="Màn hình Tổng quan của BCN Arena trên tablet" />
               </div>
             </div>
             <div className="device device-phone">
               <div className="device-screen">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/brand/shot-quiz-mobile.png" alt="Màn hình làm bài của BCN Arena trên điện thoại" />
               </div>
             </div>

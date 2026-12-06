@@ -12,6 +12,7 @@ import {
   WarningCircle,
 } from '@phosphor-icons/react';
 import { request } from '@/lib/api';
+import { FormattedText } from '@/components/code-block';
 import { Loading } from '@/components/ui';
 
 interface QuestAdminStats {
@@ -421,7 +422,7 @@ export function AdminArenaOps() {
                       <span className="arena-rank-pill">#{idx + 1}</span>
                       <div style={{ minWidth: 0 }}>
                         <div className="arena-lb-name" style={{ whiteSpace: 'normal' }}>
-                          {item.question}
+                          <FormattedText text={item.question} />
                         </div>
                         <div className="arena-lb-sub">
                           Chủ đề: {item.topicName} · {item.affectedUsers} học viên từng làm sai

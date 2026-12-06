@@ -78,6 +78,12 @@ export function AdminPvp({ canDelete }: { canDelete: boolean }) {
     void load();
   }, [load]);
 
+  const [confirmCancelMatchId, setConfirmCancelMatchId] = useState<string | null>(null);
+  const [confirmResetTarget, setConfirmResetTarget] = useState<{
+    userId: string;
+    name: string;
+  } | null>(null);
+
   const handleCancelMatch = async (matchId: string) => {
     if (busy) return;
     setBusy(true);
@@ -239,7 +245,7 @@ export function AdminPvp({ canDelete }: { canDelete: boolean }) {
                       className="button secondary"
                       style={{ minHeight: 30, padding: '0 10px', fontSize: 12 }}
                       disabled={busy}
-                      onClick={() => void handleCancelMatch(m.id)}
+                      onClick={() => setConfirmCancelMatchId(m.id)}
                     >
                       <Prohibit size={13} /> Hủy phòng
                     </button>
@@ -291,7 +297,10 @@ export function AdminPvp({ canDelete }: { canDelete: boolean }) {
                     style={{ minHeight: 28, padding: '0 9px', fontSize: 11.5 }}
                     disabled={busy}
                     onClick={() =>
-                      void handleResetUser(row.userId, row.fullName || row.userId)
+                      setConfirmResetTarget({
+                        userId: row.userId,
+                        name: row.fullName || row.userId,
+                      })
                     }
                   >
                     Reset
@@ -312,6 +321,42 @@ export function AdminPvp({ canDelete }: { canDelete: boolean }) {
           danger
           onCancel={() => setConfirmResetAll(false)}
           onConfirm={() => void handleResetSeason()}
+        />
+      ) : null}
+
+      {confirmCancelMatchId ? (
+        <ConfirmDialog
+          open
+          title="Hủy phòng PvP này?"
+          message="Phòng đấu sẽ chuyển sang trạng thái CANCELLED ngay lập tức và kết thúc phiên chơi hiện tại."
+          confirmLabel="Xác nhận hủy phòng"
+          danger
+          cancelPrimary
+          busy={busy}
+          onCancel={() => setConfirmCancelMatchId(null)}
+          onConfirm={() => {
+            const id = confirmCancelMatchId;
+            setConfirmCancelMatchId(null);
+            void handleCancelMatch(id);
+          }}
+        />
+      ) : null}
+
+      {confirmResetTarget ? (
+        <ConfirmDialog
+          open
+          title={`Reset ELO của ${confirmResetTarget.name}?`}
+          message={`Điểm ELO của ${confirmResetTarget.name} sẽ được đặt lại về 1000 và chuỗi thắng về 0.`}
+          confirmLabel="Xác nhận Reset"
+          danger
+          cancelPrimary
+          busy={busy}
+          onCancel={() => setConfirmResetTarget(null)}
+          onConfirm={() => {
+            const target = confirmResetTarget;
+            setConfirmResetTarget(null);
+            void handleResetUser(target.userId, target.name);
+          }}
         />
       ) : null}
     </div>

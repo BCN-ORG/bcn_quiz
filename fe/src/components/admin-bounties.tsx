@@ -19,7 +19,7 @@ import {
 } from '@phosphor-icons/react';
 import { request } from '@/lib/api';
 import type { Bounty, BountyAssignment, BountyCategory } from '@/lib/types';
-import { Empty, Loading, PaginationNav } from '@/components/ui';
+import { ConfirmDialog, Empty, Loading, PaginationNav } from '@/components/ui';
 
 const CATEGORY_ICONS: Record<BountyCategory, typeof Lightning> = {
   WEB: Globe,
@@ -114,8 +114,11 @@ export function AdminBounties() {
 
   const displayedBounties = filteredBounties.slice((bountyPage - 1) * 8, bountyPage * 8);
 
+  const [pendingDeleteBounty, setPendingDeleteBounty] = useState<Bounty | null>(null);
+
   // Handle Review Submission
   const handleReview = async (id: string, decision: 'APPROVED' | 'REJECTED') => {
+    if (processingId) return;
     try {
       setProcessingId(id);
       setError(null);
@@ -144,7 +147,9 @@ export function AdminBounties() {
 
   // Toggle Bounty Status (OPEN / CLOSED)
   const handleToggleBountyStatus = async (bounty: Bounty) => {
+    if (processingId) return;
     try {
+      setProcessingId(bounty.id);
       setError(null);
       const nextStatus = bounty.status === 'OPEN' ? 'CLOSED' : 'OPEN';
       await request.put(`/admin/bounties/${bounty.id}`, { status: nextStatus });
@@ -154,21 +159,33 @@ export function AdminBounties() {
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể cập nhật trạng thái nhiệm vụ.';
       setError(msg);
+    } finally {
+      setProcessingId(null);
     }
   };
 
   // Delete Bounty
-  const handleDeleteBounty = async (bounty: Bounty) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa hoặc đóng lưu trữ nhiệm vụ "${bounty.title}"?`)) return;
+  const handleDeleteBounty = (bounty: Bounty) => {
+    if (processingId) return;
+    setPendingDeleteBounty(bounty);
+  };
+
+  const confirmDeleteBounty = async () => {
+    if (!pendingDeleteBounty || processingId) return;
+    const target = pendingDeleteBounty;
+    setPendingDeleteBounty(null);
     try {
+      setProcessingId(target.id);
       setError(null);
-      await request.delete(`/admin/bounties/${bounty.id}`);
+      await request.delete(`/admin/bounties/${target.id}`);
       setSuccessNotice('Đã xóa hoặc lưu trữ nhiệm vụ thành công.');
       setTimeout(() => setSuccessNotice(null), 3000);
       await loadData();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Không thể xóa nhiệm vụ.';
       setError(msg);
+    } finally {
+      setProcessingId(null);
     }
   };
 
@@ -896,6 +913,22 @@ export function AdminBounties() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteBounty)}
+        title="Xóa hoặc lưu trữ nhiệm vụ?"
+        message={
+          pendingDeleteBounty
+            ? `Bạn có chắc chắn muốn xóa hoặc đóng lưu trữ nhiệm vụ "${pendingDeleteBounty.title}"?`
+            : ''
+        }
+        confirmLabel="Xác nhận xóa"
+        danger
+        cancelPrimary
+        busy={Boolean(processingId)}
+        onCancel={() => setPendingDeleteBounty(null)}
+        onConfirm={() => void confirmDeleteBounty()}
+      />
     </div>
   );
 }

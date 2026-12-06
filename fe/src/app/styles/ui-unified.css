@@ -836,3 +836,23 @@ body.exam-anti-ai .quiz-code-copy-btn {
     align-items: stretch;
   }
 }
+
+/* ==========================================================================
+   9. PVP POST-MATCH ANSWER REVIEW CARDS
+   ========================================================================== */
+
+.pvp-review-list {
+  display: grid;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.pvp-review-item {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  display: grid;
+  gap: 10px;
+}

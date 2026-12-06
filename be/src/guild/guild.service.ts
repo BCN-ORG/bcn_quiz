@@ -400,6 +400,10 @@ export class GuildService {
               description: `Hoàn phí thành lập Bang hội [${tag}] do lỗi tạo`,
             })
             .catch(() => undefined);
+        } else if (getCoinProviderMode() === 'live') {
+          this.logger.error(
+            `[GuildCreateRefundRequired] userId=${userId} amount=${GUILD_CREATE_COST_COINS} idemKey=${idemKey} tag=${tag}: DB create failed after live debit`,
+          );
         }
         if (
           err instanceof Prisma.PrismaClientKnownRequestError &&
@@ -772,10 +776,31 @@ export class GuildService {
         };
       }
 
-      const updated = await this.prisma.guild.update({
-        where: { id: actor.guildId },
-        data: { maxMembers: next.nextMaxMembers },
-      });
+      let updated: { maxMembers: number };
+      try {
+        updated = await this.prisma.guild.update({
+          where: { id: actor.guildId },
+          data: { maxMembers: next.nextMaxMembers },
+        });
+      } catch (err) {
+        if (getCoinProviderMode() === 'live') {
+          this.logger.error(
+            `[GuildUpgradeRefundRequired] Live debit succeeded (${next.cost} Coin, key=${idemKey}, leader=${leaderId}, guild=${actor.guildId}) but DB update failed`,
+            err instanceof Error ? err.stack : String(err),
+          );
+        } else if (this.mockWalletService) {
+          await this.mockWalletService
+            .creditReward({
+              userId: leaderId,
+              amount: next.cost,
+              idempotencyKey: `${idemKey}:refund`,
+              source: 'GUILD_UPGRADE_REFUND',
+              description: `Hoàn phí nâng cấp Bang hội [${actor.guild.tag}] do lỗi khởi tạo`,
+            })
+            .catch(() => undefined);
+        }
+        throw err;
+      }
 
       return {
         upgraded: true,
@@ -789,33 +814,33 @@ export class GuildService {
   }
 
   async leaveGuild(userId: string) {
-    const member = await this.prisma.guildMember.findUnique({
-      where: { userId },
-    });
-    if (!member) {
-      throw new BadRequestException('Bạn chưa thuộc Bang hội nào.');
-    }
-    await this.prisma.guildMember.delete({ where: { id: member.id } });
+    return this.prisma.$transaction(async (tx) => {
+      const member = await tx.guildMember.findUnique({
+        where: { userId },
+      });
+      if (!member) {
+        throw new BadRequestException('Bạn chưa thuộc Bang hội nào.');
+      }
+      await tx.guildMember.delete({ where: { id: member.id } });
 
-    const remaining = await this.prisma.guildMember.findFirst({
-      where: { guildId: member.guildId },
-      orderBy: { joinedAt: 'asc' },
-    });
-    if (!remaining) {
-      await this.prisma.guild.delete({ where: { id: member.guildId } });
-    } else if (member.role === GuildRole.LEADER) {
-      await this.prisma.$transaction([
-        this.prisma.guildMember.update({
+      const remaining = await tx.guildMember.findFirst({
+        where: { guildId: member.guildId },
+        orderBy: { joinedAt: 'asc' },
+      });
+      if (!remaining) {
+        await tx.guild.delete({ where: { id: member.guildId } });
+      } else if (member.role === GuildRole.LEADER) {
+        await tx.guildMember.update({
           where: { id: remaining.id },
           data: { role: GuildRole.LEADER },
-        }),
-        this.prisma.guild.update({
+        });
+        await tx.guild.update({
           where: { id: member.guildId },
           data: { leaderId: remaining.userId },
-        }),
-      ]);
-    }
-    return { left: true };
+        });
+      }
+      return { left: true };
+    });
   }
 
   async getGuildBossLeaderboard() {

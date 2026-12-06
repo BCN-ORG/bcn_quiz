@@ -337,6 +337,13 @@ export class QuestService {
           res.externalTxId,
           res.responsePayload,
         );
+      } else if (res.status === 'UNKNOWN' || res.status === 'PENDING') {
+        await this.coinTrackingService.recordUnknown(
+          params.idempotencyKey,
+          res.errorMessage,
+          res.responsePayload,
+          res.errorCode,
+        );
       } else if (res.status === 'FAILED') {
         await this.coinTrackingService.recordFailed(
           params.idempotencyKey,

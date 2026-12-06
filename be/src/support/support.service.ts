@@ -51,15 +51,43 @@ export class SupportService {
   private normalizeImageUrl(raw?: string): string | null {
     const trimmed = raw?.trim();
     if (!trimmed) return null;
+    let parsed: URL;
     try {
-      const parsed = new URL(trimmed);
-      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-        throw new BadRequestException('Đường dẫn ảnh minh chứng không hợp lệ.');
-      }
-      return parsed.toString().slice(0, 1000);
+      parsed = new URL(trimmed);
     } catch {
       throw new BadRequestException('Đường dẫn ảnh minh chứng không hợp lệ.');
     }
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+      throw new BadRequestException('Đường dẫn ảnh minh chứng không hợp lệ.');
+    }
+    const configuredPublic = (
+      process.env.MINIO_PUBLIC_ENDPOINT ??
+      process.env.MINIO_ENDPOINT ??
+      ''
+    ).trim();
+    if (configuredPublic) {
+      try {
+        const expected = new URL(
+          configuredPublic.includes('://')
+            ? configuredPublic
+            : `https://${configuredPublic}`,
+        );
+        const folder = (
+          process.env.MINIO_SUPPORT_IMAGE_FOLDER ?? 'support-images'
+        ).replace(/^\/+|\/+$/g, '');
+        if (
+          parsed.origin !== expected.origin ||
+          !parsed.pathname.includes(`/${folder}/`)
+        ) {
+          throw new BadRequestException(
+            'Ảnh minh chứng phải được tải lên trực tiếp qua hệ thống.',
+          );
+        }
+      } catch (err) {
+        if (err instanceof BadRequestException) throw err;
+      }
+    }
+    return parsed.toString().slice(0, 1000);
   }
 
   async createTicket(userId: string, dto: CreateSupportTicketDto) {
@@ -192,21 +220,30 @@ export class SupportService {
       throw new NotFoundException('Không tìm thấy yêu cầu hỗ trợ.');
     }
 
-    const replyText =
-      dto.adminReply !== undefined
-        ? dto.adminReply.trim()
-        : existing.adminReply;
+    const newReply = dto.adminReply?.trim();
+    const hasStatusChange =
+      dto.status !== undefined && dto.status !== existing.status;
+    if (!newReply && !hasStatusChange) {
+      throw new BadRequestException(
+        'Vui lòng nhập nội dung phản hồi hoặc thay đổi trạng thái.',
+      );
+    }
+
+    const replyText = newReply || existing.adminReply;
     const nextStatus =
-      dto.status ??
-      (dto.adminReply?.trim() ? SupportTicketStatus.RESOLVED : existing.status);
+      dto.status ?? (newReply ? SupportTicketStatus.RESOLVED : existing.status);
 
     const updated = await this.prisma.supportTicket.update({
       where: { id: ticketId },
       data: {
         status: nextStatus,
-        adminReply: replyText || null,
-        repliedBy: adminId,
-        repliedAt: new Date(),
+        ...(newReply
+          ? {
+              adminReply: newReply,
+              repliedBy: adminId,
+              repliedAt: new Date(),
+            }
+          : {}),
       },
     });
 

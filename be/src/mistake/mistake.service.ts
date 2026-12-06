@@ -305,6 +305,13 @@ export class MistakeService {
           res.externalTxId,
           res.responsePayload,
         );
+      } else if (res.status === 'UNKNOWN' || res.status === 'PENDING') {
+        await this.coinTrackingService.recordUnknown(
+          idempotencyKey,
+          res.errorMessage,
+          res.responsePayload,
+          res.errorCode,
+        );
       } else if (res.status === 'FAILED') {
         await this.coinTrackingService.recordFailed(
           idempotencyKey,

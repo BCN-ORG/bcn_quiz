@@ -26,6 +26,7 @@ import {
 import { AvatarFrame } from '@/components/avatar-frame';
 import { Nameplate } from '@/components/nameplate';
 import { ShopConsumablesPanel } from '@/components/shop-consumables-panel';
+import { ConfirmDialog } from '@/components/ui';
 import {
   playEquipSfx,
   triggerCelebrationBurst,
@@ -92,6 +93,10 @@ export function EvolutionModal({
   const [shopSlot, setShopSlot] = useState<CosmeticSlot>('bundle');
   const [selectedTier, setSelectedTier] = useState<CharacterTier>(naturalTier);
   const [selectedShopItem, setSelectedShopItem] = useState<ShopCosmeticItem | null>(null);
+  const [pendingBuy, setPendingBuy] = useState<{
+    x: number;
+    y: number;
+  } | null>(null);
   const [buyingId, setBuyingId] = useState<string | null>(null);
   const [shopError, setShopError] = useState<string | null>(null);
   const [localPins, setLocalPins] = useState<string[]>(pinnedBadges);
@@ -201,14 +206,16 @@ export function EvolutionModal({
     onSelectSlot(slot, id);
   };
 
-  const handleBuyClick = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (!onPurchaseCosmetic || buyingId) return;
+  const handleBuyConfirm = async () => {
+    if (!onPurchaseCosmetic || buyingId || !pendingBuy) return;
+    const { x, y } = pendingBuy;
+    setPendingBuy(null);
     setShopError(null);
     setBuyingId(activeItemId);
     try {
       await onPurchaseCosmetic(activeItemId);
       playEquipSfx();
-      triggerCelebrationBurst(e.clientX, e.clientY);
+      triggerCelebrationBurst(x, y);
     } catch (err) {
       setShopError(
         err instanceof Error ? err.message : 'Không thể mua trang bị lúc này.',
@@ -567,7 +574,7 @@ export function EvolutionModal({
                       type="button"
                       className="rpg-evo-buy-btn"
                       disabled={buyingId === activeItemId || coinBalance < activePrice}
-                      onClick={(e) => void handleBuyClick(e)}
+                      onClick={(e) => setPendingBuy({ x: e.clientX, y: e.clientY })}
                     >
                       <ShoppingBag size={16} weight="fill" />
                       {buyingId === activeItemId
@@ -717,6 +724,16 @@ export function EvolutionModal({
           </>
         )}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingBuy)}
+        title="Xác nhận mua trang bị"
+        message={`Mở khóa và trang bị "${selectedShopItem?.name ?? selectedTier.tierTitle}" với giá ${activePrice.toLocaleString('vi-VN')} Coin?`}
+        confirmLabel={`Thanh toán ${activePrice.toLocaleString('vi-VN')} Coin`}
+        busy={buyingId !== null}
+        onCancel={() => setPendingBuy(null)}
+        onConfirm={() => void handleBuyConfirm()}
+      />
     </div>
   );
 }

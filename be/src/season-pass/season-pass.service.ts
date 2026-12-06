@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
@@ -23,6 +24,8 @@ import {
 
 @Injectable()
 export class SeasonPassService {
+  private readonly logger = new Logger(SeasonPassService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly mockWalletService?: MockCoinWalletService,
@@ -130,17 +133,37 @@ export class SeasonPassService {
       `Nâng cấp Season Pass Premium (${season.title})`,
     );
 
-    await this.prisma.userSeasonProgress.upsert({
-      where: { userId_seasonId: { userId, seasonId: season.id } },
-      update: { isPremium: true },
-      create: {
-        userId,
-        seasonId: season.id,
-        isPremium: true,
-        claimedFreeTiers: [],
-        claimedPremiumTiers: [],
-      },
-    });
+    try {
+      await this.prisma.userSeasonProgress.upsert({
+        where: { userId_seasonId: { userId, seasonId: season.id } },
+        update: { isPremium: true },
+        create: {
+          userId,
+          seasonId: season.id,
+          isPremium: true,
+          claimedFreeTiers: [],
+          claimedPremiumTiers: [],
+        },
+      });
+    } catch (err) {
+      if (getCoinProviderMode() === 'live') {
+        this.logger.error(
+          `[SeasonPassUpgradeRefundRequired] Live debit succeeded (${season.premiumPriceCoins} Coin, key=${idempotencyKey}, user=${userId}) but DB upsert failed`,
+          err instanceof Error ? err.stack : String(err),
+        );
+      } else if (this.mockWalletService) {
+        await this.mockWalletService
+          .creditReward({
+            userId,
+            amount: season.premiumPriceCoins,
+            idempotencyKey: `${idempotencyKey}:refund`,
+            source: 'SEASON_PASS_REFUND',
+            description: `Hoàn phí Season Pass Premium (${season.title}) do lỗi ghi nhận`,
+          })
+          .catch(() => undefined);
+      }
+      throw err;
+    }
 
     return {
       upgraded: true,
@@ -370,6 +393,13 @@ export class SeasonPassService {
           idempotencyKey,
           res.externalTxId,
           res.responsePayload,
+        );
+      } else if (res.status === 'UNKNOWN' || res.status === 'PENDING') {
+        await this.coinTrackingService.recordUnknown(
+          idempotencyKey,
+          res.errorMessage,
+          res.responsePayload,
+          res.errorCode,
         );
       } else if (res.status === 'FAILED') {
         await this.coinTrackingService.recordFailed(
